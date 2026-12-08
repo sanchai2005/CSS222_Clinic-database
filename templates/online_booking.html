@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="th" class="h-full bg-slate-50">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>จองคิวตรวจออนไลน์ด้วยตนเอง (Online Booking) - Primary Healthcare Clinic</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="/static/css/style.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        clinic: {
+                            50: '#f0fdfa',
+                            100: '#ccfbf1',
+                            200: '#99f6e4',
+                            300: '#5eead4',
+                            400: '#2dd4bf',
+                            500: '#14b8a6',
+                            600: '#0d9488',
+                            700: '#0f766e',
+                            800: '#115e59',
+                            900: '#134e4a',
+                        },
+                        medical: {
+                            blue: '#0284c7',
+                            dark: '#0f172a',
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Sarabun', 'sans-serif'],
+                        heading: ['Prompt', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="min-h-full flex flex-col font-sans text-slate-700 antialiased bg-slate-50">
+
+    <!-- Patient Portal Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-sm">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-medical-blue to-clinic-500 flex items-center justify-center text-white shadow-md">
+                    <i class="fa-solid fa-laptop-medical text-lg"></i>
+                </div>
+                <div>
+                    <span class="font-heading font-bold text-base sm:text-lg text-slate-800 block leading-tight">
+                        PRIMARY HEALTHCARE
+                    </span>
+                    <span class="text-xs font-medium text-medical-blue">
+                        ระบบจองคิวนัดแพทย์ออนไลน์ (สำหรับคนไข้)
+                    </span>
+                </div>
+            </div>
+
+            <div class="flex items-center space-x-2 sm:space-x-3">
+                <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    <span class="w-1.5 h-1.5 mr-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                    เปิดรับจองคิวออนไลน์
+                </span>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+        <!-- Hero Banner -->
+        <div class="bg-gradient-to-r from-medical-blue via-clinic-600 to-clinic-700 rounded-3xl p-6 sm:p-8 text-white shadow-lg relative overflow-hidden">
+            <div class="absolute -right-8 -bottom-8 opacity-10 text-9xl pointer-events-none">
+                <i class="fa-regular fa-calendar-check"></i>
+            </div>
+            <div class="relative z-10 max-w-2xl">
+                <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-white/20 backdrop-blur-md mb-3">
+                    <i class="fa-solid fa-globe mr-1.5"></i> Online Self-Service Booking
+                </span>
+                <h1 class="text-2xl sm:text-3xl font-heading font-bold">
+                    จองคิวปรึกษาและตรวจสุขภาพออนไลน์ด้วยตนเอง
+                </h1>
+                <p class="mt-2 text-sm text-sky-100 leading-relaxed">
+                    ตรวจสอบตารางเวลาออกตรวจจริงของแพทย์แบบ Real-time ระบบจะเปิดให้เลือกจองเฉพาะช่วงเวลาที่ว่าง
+                    และเชื่อมต่อคิวกับเคาน์เตอร์พยาบาลโดยตรง เพื่อป้องกันคิวชนกัน 100%
+                </p>
+            </div>
+        </div>
+
+        <!-- Mode Tabs -->
+        <div class="flex space-x-2 bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm max-w-md">
+            <button type="button" id="tabBookBtn" onclick="switchPortalTab('book')" class="flex-1 py-2.5 px-4 rounded-xl text-sm font-heading font-semibold transition-all bg-clinic-600 text-white shadow-sm">
+                <i class="fa-solid fa-calendar-plus mr-1.5"></i> จองคิวออนไลน์
+            </button>
+            <button type="button" id="tabLookupBtn" onclick="switchPortalTab('lookup')" class="flex-1 py-2.5 px-4 rounded-xl text-sm font-heading font-semibold transition-all text-slate-600 hover:bg-slate-100">
+                <i class="fa-solid fa-magnifying-glass mr-1.5"></i> ตรวจสอบคิวของฉัน
+            </button>
+        </div>
+
+        <!-- SECTION 1: ONLINE BOOKING FORM -->
+        <div id="sectionBook" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <form id="onlineBookingForm" onsubmit="submitOnlineBooking(event)" class="lg:col-span-2 space-y-6">
+                <!-- Step 1: Patient Info -->
+                <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 border-b border-slate-100">
+                        <h2 class="font-heading font-semibold text-base text-slate-800 flex items-center">
+                            <span class="w-6 h-6 rounded-full bg-clinic-600 text-white text-xs flex items-center justify-center mr-2 font-bold">1</span>
+                            ข้อมูลผู้เข้ารับบริการ (คนไข้)
+                        </h2>
+                        <div class="inline-flex rounded-lg bg-slate-100 p-1 text-xs font-medium">
+                            <button type="button" id="patModeExistingBtn" onclick="setPatientMode('existing')" class="px-3 py-1.5 rounded-md bg-white text-clinic-700 shadow-sm font-semibold transition-all">
+                                เคยมีประวัติแล้ว
+                            </button>
+                            <button type="button" id="patModeNewBtn" onclick="setPatientMode('new')" class="px-3 py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition-all">
+                                คนไข้ใหม่ (ลงทะเบียน)
+                            </button>
+                        </div>
+                    </div>
+
+                    <input type="hidden" id="patientModeInput" value="existing">
+                    <input type="hidden" id="selectedPatientId" value="">
+
+                    <!-- Existing Patient Search -->
+                    <div id="existingPatientPanel" class="space-y-3">
+                        <label class="block text-xs font-semibold text-slate-500">
+                            ค้นหาประวัติคนไข้ด้วย ชื่อ-นามสกุล, เบอร์โทรศัพท์ หรือรหัส HN
+                        </label>
+                        <div class="flex space-x-2">
+                            <input type="text" id="onlinePatientSearchInput" placeholder="เช่น สมชาย, 081-xxx, หรือ 1" class="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm focus:bg-white focus:ring-2 focus:ring-clinic-500 focus:outline-none">
+                            <button type="button" onclick="searchOnlinePatients()" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-sm font-medium transition-colors">
+                                <i class="fa-solid fa-search mr-1"></i> ค้นหา
+                            </button>
+                        </div>
+
+                        <div id="patientSearchResults" class="hidden max-h-48 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl bg-slate-50/50"></div>
+
+                        <div id="selectedPatientBadge" class="hidden p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between">
+                            <div class="flex items-center space-x-3">
+                                <div class="w-9 h-9 rounded-full bg-emerald-600 text-white flex items-center justify-center">
+                                    <i class="fa-solid fa-user-check"></i>
+                                </div>
+                                <div>
+                                    <div class="text-sm font-semibold text-emerald-900" id="selectedPatientLabel">-</div>
+                                    <div class="text-xs text-emerald-700" id="selectedPatientSub">-</div>
+                                </div>
+                            </div>
+                            <button type="button" onclick="clearSelectedPatient()" class="text-xs text-emerald-700 hover:text-rose-600 font-medium underline">
+                                เปลี่ยนคนไข้
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- New Patient Registration -->
+                    <div id="newPatientPanel" class="hidden space-y-3">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 mb-1">ชื่อ - นามสกุล <span class="text-rose-500">*</span></label>
+                                <input type="text" id="newPatName" placeholder="เช่น นางสาวใจดี มีสุข" class="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-sm focus:bg-white focus:ring-2 focus:ring-clinic-500 focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 mb-1">วัน/เดือน/ปีเกิด <span class="text-rose-500">*</span></label>
+                                <input type="date" id="newPatBirth" max="{{ today_date }}" class="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-sm focus:bg-white focus:ring-2 focus:ring-clinic-500 focus:outline-none">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 mb-1">เบอร์โทรศัพท์หลัก <span class="text-rose-500">*</span></label>
+                                <input type="text" id="newPatPhone1" placeholder="08x-xxx-xxxx" class="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-sm focus:bg-white focus:ring-2 focus:ring-clinic-500 focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 mb-1">เบอร์สำรอง (ถ้ามี)</label>
+                                <input type="text" id="newPatPhone2" placeholder="02-xxx-xxxx" class="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-sm focus:bg-white focus:ring-2 focus:ring-clinic-500 focus:outline-none">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 mb-1">ที่อยู่ปัจจุบัน <span class="text-rose-500">*</span></label>
+                            <textarea id="newPatAddress" rows="2" placeholder="บ้านเลขที่ ถนน แขวง เขต จังหวัด..." class="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-sm focus:bg-white focus:ring-2 focus:ring-clinic-500 focus:outline-none"></textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 2: Select Doctor, Date & Duration -->
+                <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+                    <h2 class="font-heading font-semibold text-base text-slate-800 flex items-center pb-3 border-b border-slate-100">
+                        <span class="w-6 h-6 rounded-full bg-clinic-600 text-white text-xs flex items-center justify-center mr-2 font-bold">2</span>
+                        เลือกแพทย์ วันที่ และระยะเวลานัด
+                    </h2>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {% for d in doctors %}
+                        <label class="cursor-pointer">
+                            <input type="radio" name="doctor_id" value="{{ d.Doctor_id }}" class="peer sr-only" {% if loop.first %}checked{% endif %} onchange="loadOnlineSlots()">
+                            <div class="p-3.5 rounded-xl border-2 border-slate-200 peer-checked:border-clinic-600 peer-checked:bg-clinic-50/70 hover:border-clinic-300 transition-all">
+                                <div class="flex items-start justify-between">
+                                    <div class="font-heading font-semibold text-sm text-slate-800">{{ d.Doctor_name }}</div>
+                                    <i class="fa-solid fa-user-doctor text-clinic-600"></i>
+                                </div>
+                                <div class="text-xs text-slate-500 mt-1 flex items-center">
+                                    <i class="fa-regular fa-clock mr-1.5 text-slate-400"></i> {{ d.Doctor_time }}
+                                </div>
+                            </div>
+                        </label>
+                        {% endfor %}
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+                        <div>
+                            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">วันที่ต้องการนัด <span class="text-rose-500">*</span></label>
+                            <input type="date" id="onlineDateInput" min="{{ today_date }}" value="{{ today_date }}" onchange="loadOnlineSlots()" required class="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-sm focus:bg-white focus:ring-2 focus:ring-clinic-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">ระยะเวลาการปรึกษา/ตรวจ</label>
+                            <select id="onlineDurationSelect" onchange="loadOnlineSlots()" class="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-sm focus:bg-white focus:ring-2 focus:ring-clinic-500 focus:outline-none">
+                                <option value="15">15 นาที (ปรึกษาด่วน)</option>
+                                <option value="30" selected>30 นาที (ตรวจปรึกษาทั่วไป)</option>
+                                <option value="45">45 นาที (ตรวจละเอียด)</option>
+                                <option value="60">60 นาที (ตรวจสุขภาพ/ปรึกษาพิเศษ)</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 3: Available Time Slots -->
+                <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 border-b border-slate-100">
+                        <h2 class="font-heading font-semibold text-base text-slate-800 flex items-center">
+                            <span class="w-6 h-6 rounded-full bg-clinic-600 text-white text-xs flex items-center justify-center mr-2 font-bold">3</span>
+                            เลือกช่วงเวลาที่ว่าง (Available Time Slots)
+                        </h2>
+                        <div class="flex items-center space-x-3 text-[11px]">
+                            <span class="inline-flex items-center text-emerald-700"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-500 mr-1"></span> ว่าง</span>
+                            <span class="inline-flex items-center text-rose-600"><span class="w-2.5 h-2.5 rounded-sm bg-rose-200 border border-rose-300 mr-1"></span> ถูกจองแล้ว</span>
+                            <span class="inline-flex items-center text-slate-400"><span class="w-2.5 h-2.5 rounded-sm bg-slate-200 mr-1"></span> เลยเวลา</span>
+                        </div>
+                    </div>
+
+                    <div id="slotScheduleBanner" class="text-xs rounded-xl p-3 bg-slate-50 border border-slate-200 text-slate-600">
+                        กำลังโหลดตารางเวลาว่างของแพทย์...
+                    </div>
+
+                    <input type="hidden" id="selectedTimeSlot" value="">
+
+                    <div id="timeSlotsGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
+                        <!-- Slots populated via JS -->
+                    </div>
+
+                    <div class="pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                        <div class="text-xs text-slate-500" id="selectedSlotSummary">
+                            กรุณาเลือกช่วงเวลาที่ว่างด้านบนเพื่อยืนยันนัดหมาย
+                        </div>
+                        <button type="submit" id="confirmOnlineBtn" disabled class="px-6 py-3 rounded-xl font-heading font-semibold text-sm text-white bg-clinic-600 hover:bg-clinic-700 disabled:bg-slate-300 disabled:cursor-not-allowed shadow-md transition-all">
+                            <i class="fa-solid fa-check-circle mr-1.5"></i> ยืนยันจองคิวออนไลน์
+                        </button>
+                    </div>
+                </div>
+            </form>
+
+            <!-- Right Sidebar: Rules & Live Explanation -->
+            <div class="space-y-5">
+                <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+                    <h3 class="font-heading font-semibold text-sm text-slate-800 flex items-center">
+                        <i class="fa-solid fa-shield-halved text-clinic-600 mr-2"></i> กฎการจองคิวออนไลน์
+                    </h3>
+                    <ul class="text-xs text-slate-600 space-y-2.5 leading-relaxed">
+                        <li class="flex items-start">
+                            <i class="fa-solid fa-check text-emerald-500 mr-2 mt-0.5"></i>
+                            <span>เลือกจองได้เฉพาะวันและช่วงเวลาที่แพทย์ออกตรวจ (<code>Doctor_time</code>) เท่านั้น</span>
+                        </li>
+                        <li class="flex items-start">
+                            <i class="fa-solid fa-check text-emerald-500 mr-2 mt-0.5"></i>
+                            <span>ช่วงเวลาที่มีคนไข้ <strong>Walk-in</strong> หรือคนไข้ <strong>ออนไลน์</strong> จองไว้แล้ว จะถูกปิดอัตโนมัติ (ไม่สามารถกดจองซ้ำได้)</span>
+                        </li>
+                        <li class="flex items-start">
+                            <i class="fa-solid fa-check text-emerald-500 mr-2 mt-0.5"></i>
+                            <span>การจองออนไลน์จะบันทึกเข้าตารางหลักโดยมี <code>Nurse_id = NULL</code> เพื่อแยกจากคิว Walk-in หน้าเคาน์เตอร์ตามโครงสร้าง ERD</span>
+                        </li>
+                        <li class="flex items-start">
+                            <i class="fa-solid fa-check text-emerald-500 mr-2 mt-0.5"></i>
+                            <span>คนไข้สามารถเข้ามาปรึกษาแพทย์อย่างเดียว หรือรับการรักษาก็ได้</span>
+                        </li>
+                    </ul>
+                </div>
+
+                <div class="bg-sky-50 border border-sky-200 rounded-2xl p-5 text-xs text-sky-900 space-y-2">
+                    <div class="font-heading font-semibold flex items-center text-sky-800">
+                        <i class="fa-solid fa-hospital mr-2"></i> หากมาที่คลินิกโดยไม่ได้จองล่วงหน้า
+                    </div>
+                    <p class="leading-relaxed text-sky-800/90">
+                        สำหรับผู้ป่วยที่เดินเข้ามาที่คลินิก (Walk-in) สามารถติดต่อพยาบาลหน้าเคาน์เตอร์เพื่อลงทะเบียนคิวตรวจผ่านระบบเจ้าหน้าที่ได้ทันที
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- SECTION 2: LOOKUP MY APPOINTMENTS -->
+        <div id="sectionLookup" class="hidden space-y-5">
+            <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+                <h2 class="font-heading font-semibold text-base text-slate-800 flex items-center">
+                    <i class="fa-solid fa-clipboard-list text-clinic-600 mr-2"></i> ตรวจสอบประวัติและคิวนัดหมายของคุณ
+                </h2>
+                <form onsubmit="lookupMyAppointments(event)" class="flex flex-col sm:flex-row gap-3">
+                    <input type="text" id="lookupQueryInput" required placeholder="กรอกรหัส HN, ชื่อ-นามสกุล, หรือเบอร์โทรศัพท์..." class="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm focus:bg-white focus:ring-2 focus:ring-clinic-500 focus:outline-none">
+                    <button type="submit" class="px-6 py-2.5 bg-clinic-600 hover:bg-clinic-700 text-white rounded-xl text-sm font-medium shadow-sm transition-colors">
+                        <i class="fa-solid fa-magnifying-glass mr-1.5"></i> ค้นหาคิวของฉัน
+                    </button>
+                </form>
+
+                <div id="lookupResultsContainer" class="pt-2">
+                    <p class="text-center text-xs text-slate-400 py-8">
+                        กรอกชื่อ เบอร์โทรศัพท์ หรือรหัส HN ด้านบนเพื่อดูคิวนัดหมายของคุณ
+                    </p>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Booking Confirmation Slip Modal -->
+    <div id="bookingSuccessModal" class="fixed inset-0 z-50 hidden overflow-y-auto bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl text-center space-y-4">
+            <div class="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto text-3xl">
+                <i class="fa-solid fa-circle-check"></i>
+            </div>
+            <div>
+                <h3 class="font-heading font-bold text-xl text-slate-800">จองคิวออนไลน์สำเร็จ!</h3>
+                <p class="text-xs text-slate-500 mt-1">ระบบได้บันทึกคิวนัดหมายของคุณเข้าสู่ฐานข้อมูลคลินิกแล้ว</p>
+            </div>
+
+            <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-left text-sm space-y-2" id="bookingSlipDetails">
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-2 pt-2">
+                <button type="button" onclick="closeBookingSuccessModal()" class="flex-1 py-2.5 px-4 bg-clinic-600 hover:bg-clinic-700 text-white rounded-xl text-sm font-semibold">
+                    ตกลง / จองคิวเพิ่ม
+                </button>
+                <button type="button" onclick="goToMyLookupFromSlip()" class="flex-1 py-2.5 px-4 border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-xl text-sm font-medium text-center">
+                    ตรวจสอบคิวของฉัน
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <footer class="bg-white border-t border-slate-200 py-5 text-xs text-slate-400">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 flex justify-between items-center">
+            <span>Primary Healthcare Clinic &bull; Online Patient Booking</span>
+            <a href="/" class="hover:text-slate-600 transition-colors">เข้าสู่ระบบเจ้าหน้าที่คลินิก &rarr;</a>
+        </div>
+    </footer>
+
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col space-y-2 pointer-events-none"></div>
+
+    <script src="/static/js/app.js"></script>
+    <script>
+        function switchPortalTab(tab) {
+            const bookSec = document.getElementById('sectionBook');
+            const lookupSec = document.getElementById('sectionLookup');
+            const bookBtn = document.getElementById('tabBookBtn');
+            const lookupBtn = document.getElementById('tabLookupBtn');
+
+            if (tab === 'book') {
+                bookSec.classList.remove('hidden');
+                lookupSec.classList.add('hidden');
+                bookBtn.className = 'flex-1 py-2.5 px-4 rounded-xl text-sm font-heading font-semibold transition-all bg-clinic-600 text-white shadow-sm';
+                lookupBtn.className = 'flex-1 py-2.5 px-4 rounded-xl text-sm font-heading font-semibold transition-all text-slate-600 hover:bg-slate-100';
+            } else {
+                bookSec.classList.add('hidden');
+                lookupSec.classList.remove('hidden');
+                lookupBtn.className = 'flex-1 py-2.5 px-4 rounded-xl text-sm font-heading font-semibold transition-all bg-clinic-600 text-white shadow-sm';
+                bookBtn.className = 'flex-1 py-2.5 px-4 rounded-xl text-sm font-heading font-semibold transition-all text-slate-600 hover:bg-slate-100';
+            }
+        }
+
+        function setPatientMode(mode) {
+            document.getElementById('patientModeInput').value = mode;
+            const existPanel = document.getElementById('existingPatientPanel');
+            const newPanel = document.getElementById('newPatientPanel');
+            const existBtn = document.getElementById('patModeExistingBtn');
+            const newBtn = document.getElementById('patModeNewBtn');
+
+            if (mode === 'existing') {
+                existPanel.classList.remove('hidden');
+                newPanel.classList.add('hidden');
+                existBtn.className = 'px-3 py-1.5 rounded-md bg-white text-clinic-700 shadow-sm font-semibold transition-all';
+                newBtn.className = 'px-3 py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition-all';
+            } else {
+                existPanel.classList.add('hidden');
+                newPanel.classList.remove('hidden');
+                newBtn.className = 'px-3 py-1.5 rounded-md bg-white text-clinic-700 shadow-sm font-semibold transition-all';
+                existBtn.className = 'px-3 py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition-all';
+            }
+        }
+
+        async function searchOnlinePatients() {
+            const q = document.getElementById('onlinePatientSearchInput').value.trim();
+            const container = document.getElementById('patientSearchResults');
+            if (!q) {
+                showToast('กรุณากรอกชื่อ เบอร์โทร หรือรหัส HN เพื่อค้นหา', 'error');
+                return;
+            }
+            try {
+                const res = await fetch(`/api/online/patients/search?q=${encodeURIComponent(q)}`);
+                const data = await res.json();
+                container.classList.remove('hidden');
+                if (!data.patients || data.patients.length === 0) {
+                    container.innerHTML = '<div class="p-4 text-center text-xs text-slate-400">ไม่พบประวัติคนไข้ กรุณาตรวจสอบคำค้นหา หรือเลือก "คนไข้ใหม่ (ลงทะเบียน)"</div>';
+                    return;
+                }
+                container.innerHTML = data.patients.map(p => `
+                    <button type="button" onclick="selectOnlinePatient(${p.Patient_id}, '${escapeHtml(p.Patient_name)}', '${escapeHtml(p.phones || 'ไม่มีเบอร์')}')" class="w-full text-left px-4 py-2.5 hover:bg-clinic-50 flex items-center justify-between transition-colors">
+                        <div>
+                            <div class="text-sm font-medium text-slate-800">${escapeHtml(p.Patient_name)}</div>
+                            <div class="text-xs text-slate-500">HN #${p.Patient_id} &bull; โทร: ${escapeHtml(p.phones || '-')}</div>
+                        </div>
+                        <span class="text-xs font-semibold text-clinic-600">เลือก <i class="fa-solid fa-chevron-right ml-1"></i></span>
+                    </button>
+                `).join('');
+            } catch (e) {
+                showToast('ไม่สามารถค้นหาคนไข้ได้', 'error');
+            }
+        }
+
+        function selectOnlinePatient(id, name, phones) {
+            document.getElementById('selectedPatientId').value = id;
+            document.getElementById('selectedPatientLabel').innerText = `${name} (HN #${id})`;
+            document.getElementById('selectedPatientSub').innerText = `เบอร์ติดต่อ: ${phones}`;
+            document.getElementById('selectedPatientBadge').classList.remove('hidden');
+            document.getElementById('patientSearchResults').classList.add('hidden');
+        }
+
+        function clearSelectedPatient() {
+            document.getElementById('selectedPatientId').value = '';
+            document.getElementById('selectedPatientBadge').classList.add('hidden');
+        }
+
+        document.getElementById('onlinePatientSearchInput').addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                searchOnlinePatients();
+            }
+        });
+
+        async function loadOnlineSlots() {
+            const docRadio = document.querySelector('input[name="doctor_id"]:checked');
+            const dateVal = document.getElementById('onlineDateInput').value;
+            const durVal = document.getElementById('onlineDurationSelect').value;
+            const grid = document.getElementById('timeSlotsGrid');
+            const banner = document.getElementById('slotScheduleBanner');
+
+            document.getElementById('selectedTimeSlot').value = '';
+            document.getElementById('confirmOnlineBtn').disabled = true;
+            document.getElementById('selectedSlotSummary').innerText = 'กรุณาเลือกช่วงเวลาที่ว่างด้านบนเพื่อยืนยันนัดหมาย';
+
+            if (!docRadio || !dateVal) return;
+
+            grid.innerHTML = '<div class="col-span-full py-6 text-center text-xs text-slate-400"><i class="fa-solid fa-spinner fa-spin mr-1.5"></i> กำลังตรวจสอบคิวว่าง...</div>';
+
+            try {
+                const res = await fetch(`/api/availability?doctor_id=${docRadio.value}&date=${encodeURIComponent(dateVal)}&duration=${durVal}`);
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || 'ไม่สามารถโหลดตารางเวลาได้');
+
+                if (data.is_past_date) {
+                    banner.className = 'text-xs rounded-xl p-3 bg-rose-50 border border-rose-200 text-rose-700';
+                    banner.innerHTML = '<i class="fa-solid fa-triangle-exclamation mr-1.5"></i> ไม่สามารถเลือกวันที่ผ่านมาแล้วได้ กรุณาเลือกวันปัจจุบันหรือวันล่วงหน้า';
+                    grid.innerHTML = '';
+                    return;
+                }
+
+                if (!data.works_on_date) {
+                    banner.className = 'text-xs rounded-xl p-3 bg-amber-50 border border-amber-200 text-amber-800';
+                    banner.innerHTML = `<i class="fa-solid fa-calendar-xmark mr-1.5"></i> <strong>${escapeHtml(data.doctor_name)}</strong> ไม่ได้ออกตรวจใน<strong>วัน${escapeHtml(data.weekday_thai)}</strong> (เวลาออกตรวจปกติ: ${escapeHtml(data.doctor_time)}) กรุณาเลือกวันอื่นหรือเปลี่ยนแพทย์`;
+                    grid.innerHTML = '<div class="col-span-full py-6 text-center text-xs text-slate-400">ไม่มีรอบตรวจในวันที่เลือก</div>';
+                    return;
+                }
+
+                const freeCount = data.slots.filter(s => s.available).length;
+                banner.className = 'text-xs rounded-xl p-3 bg-clinic-50 border border-clinic-200 text-clinic-900 flex flex-wrap items-center justify-between gap-2';
+                banner.innerHTML = `
+                    <span><i class="fa-solid fa-user-doctor mr-1.5 text-clinic-600"></i> <strong>${escapeHtml(data.doctor_name)}</strong> &bull; วัน${escapeHtml(data.weekday_thai)} (${escapeHtml(data.shift_start)} - ${escapeHtml(data.shift_end)} น.)</span>
+                    <span class="font-semibold text-clinic-700">ช่วงเวลาว่าง ${freeCount} / ${data.slots.length} รอบ</span>
+                `;
+
+                if (data.slots.length === 0) {
+                    grid.innerHTML = '<div class="col-span-full py-6 text-center text-xs text-slate-400">ไม่มีช่วงเวลาที่รองรับระยะเวลานัดนี้ในวันดังกล่าว</div>';
+                    return;
+                }
+
+                grid.innerHTML = data.slots.map(slot => {
+                    if (slot.available) {
+                        return `
+                            <button type="button" data-time="${slot.time}" onclick="selectTimeSlot('${slot.time}', '${slot.end_time}', this)" class="slot-btn p-2.5 rounded-xl border-2 border-emerald-200 bg-emerald-50/50 hover:border-clinic-500 hover:bg-clinic-50 text-center transition-all">
+                                <div class="font-mono font-bold text-sm text-slate-800">${slot.time} น.</div>
+                                <div class="text-[11px] text-emerald-700 font-medium">ว่าง (ถึง ${slot.end_time})</div>
+                            </button>
+                        `;
+                    } else if (slot.reason === 'booked') {
+                        return `
+                            <button type="button" disabled title="ช่วงเวลานี้ถูกจองแล้ว" class="p-2.5 rounded-xl border border-rose-200 bg-rose-50/60 text-center opacity-70 cursor-not-allowed">
+                                <div class="font-mono font-semibold text-sm text-rose-400 line-through">${slot.time} น.</div>
+                                <div class="text-[11px] text-rose-500 font-medium">เต็มแล้ว</div>
+                            </button>
+                        `;
+                    } else {
+                        return `
+                            <button type="button" disabled title="ช่วงเวลานี้ผ่านไปแล้ว" class="p-2.5 rounded-xl border border-slate-200 bg-slate-100 text-center opacity-60 cursor-not-allowed">
+                                <div class="font-mono text-sm text-slate-400">${slot.time} น.</div>
+                                <div class="text-[11px] text-slate-400">เลยเวลา</div>
+                            </button>
+                        `;
+                    }
+                }).join('');
+            } catch (e) {
+                banner.className = 'text-xs rounded-xl p-3 bg-rose-50 border border-rose-200 text-rose-700';
+                banner.innerText = e.message;
+                grid.innerHTML = '';
+            }
+        }
+
+        function selectTimeSlot(startTime, endTime, btn) {
+            document.querySelectorAll('.slot-btn').forEach(el => {
+                el.classList.remove('border-clinic-600', 'bg-clinic-600', 'text-white', 'ring-2', 'ring-clinic-300');
+                el.classList.add('border-emerald-200', 'bg-emerald-50/50');
+                el.querySelectorAll('div').forEach(d => d.classList.remove('text-white'));
+            });
+
+            btn.classList.remove('border-emerald-200', 'bg-emerald-50/50');
+            btn.classList.add('border-clinic-600', 'bg-clinic-600', 'ring-2', 'ring-clinic-300');
+            btn.querySelectorAll('div').forEach(d => d.classList.add('text-white'));
+
+            document.getElementById('selectedTimeSlot').value = startTime;
+            document.getElementById('confirmOnlineBtn').disabled = false;
+            document.getElementById('selectedSlotSummary').innerHTML = `<span class="text-clinic-700 font-semibold"><i class="fa-solid fa-clock mr-1"></i> เลือกเวลา ${startTime} - ${endTime} น.</span>`;
+        }
+
+        async function submitOnlineBooking(event) {
+            event.preventDefault();
+            const mode = document.getElementById('patientModeInput').value;
+            const docRadio = document.querySelector('input[name="doctor_id"]:checked');
+            const dateVal = document.getElementById('onlineDateInput').value;
+            const timeVal = document.getElementById('selectedTimeSlot').value;
+            const durVal = parseInt(document.getElementById('onlineDurationSelect').value, 10);
+
+            if (!timeVal) {
+                showToast('กรุณาเลือกช่วงเวลาที่ว่างก่อนกดยืนยัน', 'error');
+                return;
+            }
+
+            const payload = {
+                mode: mode,
+                doctor_id: parseInt(docRadio.value, 10),
+                appointment_date: dateVal,
+                appointment_time: timeVal,
+                duration: durVal,
+            };
+
+            if (mode === 'existing') {
+                const pid = document.getElementById('selectedPatientId').value;
+                if (!pid) {
+                    showToast('กรุณาค้นหาและเลือกประวัติคนไข้ หรือสลับไปแท็บ "คนไข้ใหม่"', 'error');
+                    return;
+                }
+                payload.patient_id = parseInt(pid, 10);
+            } else {
+                payload.patient_name = document.getElementById('newPatName').value.trim();
+                payload.patient_birthdate = document.getElementById('newPatBirth').value;
+                payload.phone1 = document.getElementById('newPatPhone1').value.trim();
+                payload.phone2 = document.getElementById('newPatPhone2').value.trim();
+                payload.patient_address = document.getElementById('newPatAddress').value.trim();
+                if (!payload.patient_name || !payload.patient_birthdate || !payload.phone1 || !payload.patient_address) {
+                    showToast('กรุณากรอกข้อมูลคนไข้ใหม่ให้ครบทุกช่องที่มีเครื่องหมาย *', 'error');
+                    return;
+                }
+            }
+
+            try {
+                const res = await fetch('/api/online/book', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
+                });
+                const result = await res.json();
+                if (!res.ok) {
+                    throw new Error(result.detail || 'ไม่สามารถจองคิวออนไลน์ได้');
+                }
+
+                document.getElementById('bookingSlipDetails').innerHTML = `
+                    <div class="flex justify-between border-b border-slate-200 pb-2">
+                        <span class="text-slate-500">รหัสคิวนัดหมาย</span>
+                        <span class="font-mono font-bold text-clinic-700">#${result.appointment_id}</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">คนไข้</span>
+                        <span class="font-semibold text-slate-800">${escapeHtml(result.patient_name)} (HN #${result.patient_id})</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">แพทย์ผู้ตรวจ</span>
+                        <span class="font-medium text-slate-800">${escapeHtml(result.doctor_name)}</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">วัน-เวลานัด</span>
+                        <span class="font-mono font-semibold text-slate-800">${result.appointment_date} เวลา ${result.appointment_time} น. (${result.duration} นาที)</span>
+                    </div>
+                    <div class="flex justify-between pt-1">
+                        <span class="text-slate-500">ช่องทาง</span>
+                        <span class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 text-xs font-semibold">Online Booking (จองด้วยตนเอง)</span>
+                    </div>
+                `;
+                window._lastBookedPatientId = result.patient_id;
+                openModal('bookingSuccessModal');
+                loadOnlineSlots();
+            } catch (e) {
+                showToast(e.message, 'error');
+                loadOnlineSlots();
+            }
+        }
+
+        function closeBookingSuccessModal() {
+            closeModal('bookingSuccessModal');
+            loadOnlineSlots();
+        }
+
+        function goToMyLookupFromSlip() {
+            closeModal('bookingSuccessModal');
+            switchPortalTab('lookup');
+            if (window._lastBookedPatientId) {
+                const inp = document.getElementById('lookupQueryInput');
+                inp.value = String(window._lastBookedPatientId);
+                inp.form.dispatchEvent(new Event('submit', { cancelable: true }));
+            }
+        }
+
+        async function lookupMyAppointments(event) {
+            event.preventDefault();
+            const q = document.getElementById('lookupQueryInput').value.trim();
+            const container = document.getElementById('lookupResultsContainer');
+            if (!q) return;
+
+            container.innerHTML = '<p class="text-center text-xs text-slate-400 py-6">กำลังค้นหา...</p>';
+            try {
+                const res = await fetch(`/api/online/my-appointments?q=${encodeURIComponent(q)}`);
+                const data = await res.json();
+                if (!data.appointments || data.appointments.length === 0) {
+                    container.innerHTML = '<p class="text-center text-xs text-slate-400 py-8">ไม่พบข้อมูลการนัดหมายตามคำค้นหานี้</p>';
+                    return;
+                }
+
+                container.innerHTML = `
+                    <div class="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
+                        ${data.appointments.map(a => `
+                            <div class="p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 hover:bg-slate-50">
+                                <div class="space-y-1">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span class="font-mono text-xs font-bold text-slate-500">#${a.Appointment_id}</span>
+                                        <span class="font-semibold text-sm text-slate-800">${escapeHtml(a.Patient_name)} (HN #${a.Patient_id})</span>
+                                        ${a.channel === 'online'
+                                            ? '<span class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 text-[11px] font-medium"><i class="fa-solid fa-globe mr-1"></i>จองออนไลน์</span>'
+                                            : `<span class="px-2 py-0.5 rounded bg-teal-50 text-teal-700 text-[11px] font-medium"><i class="fa-solid fa-user-nurse mr-1"></i>Walk-in (${escapeHtml(a.Nurse_name || '')})</span>`
+                                        }
+                                    </div>
+                                    <div class="text-xs text-slate-600">
+                                        <i class="fa-regular fa-calendar mr-1 text-slate-400"></i> ${a.Appointment_Date} เวลา ${a.Appointment_time} น. (${a.Duration} นาที)
+                                        &bull; <i class="fa-solid fa-user-doctor mx-1 text-slate-400"></i> ${escapeHtml(a.Doctor_name)}
+                                    </div>
+                                </div>
+                                <div class="flex items-center space-x-2">
+                                    <span class="px-2.5 py-1 rounded-full text-xs font-medium ${
+                                        a.Status === 'Completed' ? 'badge-completed' :
+                                        a.Status === 'Scheduled' ? 'badge-scheduled' :
+                                        a.Status === 'In-Progress' ? 'badge-in-progress' : 'badge-cancelled'
+                                    }">${a.Status}</span>
+                                    ${a.Status === 'Scheduled'
+                                        ? `<button type="button" onclick="cancelOnlineApp(${a.Appointment_id})" class="px-3 py-1 text-xs font-medium text-rose-600 border border-rose-200 hover:bg-rose-50 rounded-lg transition-colors">ยกเลิกนัด</button>`
+                                        : ''
+                                    }
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+            } catch (e) {
+                container.innerHTML = '<p class="text-center text-xs text-rose-500 py-6">เกิดข้อผิดพลาดในการค้นหา</p>';
+            }
+        }
+
+        async function cancelOnlineApp(appId) {
+            if (!confirm(`ต้องการยกเลิกคิวนัดหมาย #${appId} ใช่หรือไม่?`)) return;
+            try {
+                const res = await fetch(`/api/online/appointments/${appId}/cancel`, { method: 'PATCH' });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || 'ไม่สามารถยกเลิกได้');
+                showToast('ยกเลิกคิวนัดหมายเรียบร้อยแล้ว');
+                document.getElementById('lookupQueryInput').form.dispatchEvent(new Event('submit'));
+            } catch (e) {
+                showToast(e.message, 'error');
+            }
+        }
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        // Load slots on initial page load
+        document.addEventListener('DOMContentLoaded', () => {
+            loadOnlineSlots();
+        });
+    </script>
+</body>
+</html>

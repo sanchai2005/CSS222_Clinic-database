@@ -1,0 +1,291 @@
+{% extends "base.html" %}
+
+{% block title %}บันทึกการตรวจรักษาและเวชระเบียน (Treatments){% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <!-- Header -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-heading font-bold text-slate-800 flex items-center">
+                <i class="fa-solid fa-stethoscope text-clinic-600 mr-2.5"></i> เวชระเบียนและการรักษา (Treatment Records)
+            </h1>
+            <p class="text-sm text-slate-500 mt-1">
+                บันทึกอาการสำคัญ (Symptom) และการวินิจฉัยโรค (Diagnosis) ของแพทย์ โดยเชื่อมโยงกับคิวนัดหมาย (ถ้ามี)
+            </p>
+        </div>
+        <button onclick="openModal('addTreatmentModal')" class="inline-flex items-center px-4 py-2.5 bg-clinic-600 hover:bg-clinic-700 text-white rounded-xl text-sm font-medium shadow-sm transition-all">
+            <i class="fa-solid fa-notes-medical mr-2"></i> บันทึกผลการตรวจรักษาใหม่
+        </button>
+    </div>
+
+    <!-- Search & Filter -->
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <form method="GET" action="/treatments" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="sm:col-span-2 relative">
+                <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                </div>
+                <input type="text" name="q" value="{{ search_query }}" placeholder="ค้นหาด้วย การวินิจฉัยโรค (Diagnosis), อาการ (Symptom), หรือชื่อคนไข้..." class="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-clinic-500 focus:outline-none">
+            </div>
+            <div class="flex space-x-2">
+                <button type="submit" class="flex-1 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-sm font-medium transition-colors">
+                    ค้นหาเวชระเบียน
+                </button>
+                {% if search_query %}
+                <a href="/treatments" class="px-4 py-2 border border-slate-300 hover:bg-slate-50 text-slate-600 rounded-xl text-sm flex items-center justify-center">
+                    ล้างคำค้น
+                </a>
+                {% endif %}
+            </div>
+        </form>
+    </div>
+
+    <!-- Treatments Table -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+            <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                พบเวชระเบียนทั้งหมด {{ treatments|length }} รายการ
+            </span>
+            <span class="text-xs text-slate-400">
+                สอดคล้องกับ Relationship "converts to" ระหว่าง Appointment และ Treatment
+            </span>
+        </div>
+
+        <div class="overflow-x-auto custom-scrollbar">
+            <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                    <tr class="bg-slate-50/80 text-slate-500 font-semibold text-xs border-b border-slate-200">
+                        <th class="py-3 px-4">รหัสการรักษา</th>
+                        <th class="py-3 px-4">คนไข้ (ผู้ป่วย)</th>
+                        <th class="py-3 px-4">แพทย์ผู้วินิจฉัย</th>
+                        <th class="py-3 px-4">อาการสำคัญ (Symptom)</th>
+                        <th class="py-3 px-4">ผลการวินิจฉัย (Diagnosis)</th>
+                        <th class="py-3 px-4">อ้างอิงคิว</th>
+                        <th class="py-3 px-4 text-center">จัดการ</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% if treatments %}
+                        {% for tr in treatments %}
+                        <tr class="hover:bg-slate-50/80 transition-colors {% if highlight_id == tr.Treatment_id|string %}bg-amber-50/60{% endif %}">
+                            <td class="py-3.5 px-4 font-mono text-xs font-bold text-clinic-700">
+                                TR-{{ "%04d"|format(tr.Treatment_id) }}
+                            </td>
+                            <td class="py-3.5 px-4">
+                                <div class="font-medium text-slate-800">{{ tr.Patient_name }}</div>
+                                <div class="text-xs text-slate-400">HN #{{ tr.Patient_id }}</div>
+                            </td>
+                            <td class="py-3.5 px-4 text-slate-700 text-xs font-medium">
+                                {{ tr.Doctor_name }}
+                            </td>
+                            <td class="py-3.5 px-4 text-xs text-slate-600 max-w-sm">
+                                <div class="line-clamp-2" title="{{ tr.Symptom }}">{{ tr.Symptom }}</div>
+                            </td>
+                            <td class="py-3.5 px-4">
+                                <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium bg-teal-50 text-teal-800 border border-teal-200">
+                                    {{ tr.Diagnosis }}
+                                </span>
+                            </td>
+                            <td class="py-3.5 px-4 font-mono text-xs text-slate-500">
+                                {% if tr.Appointment_id %}
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded bg-slate-100 text-slate-600">
+                                        APP #{{ tr.Appointment_id }}
+                                    </span>
+                                {% else %}
+                                    <span class="text-slate-300">-</span>
+                                {% endif %}
+                            </td>
+                            <td class="py-3.5 px-4 text-center">
+                                <div class="flex items-center justify-center space-x-1">
+                                    <button onclick="editTreatment({{ tr.Treatment_id }}, '{{ tr.Diagnosis|replace('\'', '\\\'') }}', '{{ tr.Symptom|replace('\'', '\\\'') }}')" title="แก้ไขผลวินิจฉัย" class="p-1.5 text-slate-500 hover:text-clinic-600 hover:bg-slate-100 rounded-lg transition-colors">
+                                        <i class="fa-regular fa-pen-to-square"></i>
+                                    </button>
+                                    <button onclick="deleteEntity('/api/treatments', {{ tr.Treatment_id }}, 'บันทึกการรักษา')" title="ลบรายการ" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors">
+                                        <i class="fa-regular fa-trash-can"></i>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="7" class="py-12 text-center text-slate-400">
+                                <i class="fa-solid fa-file-medical-slash text-4xl mb-3 block text-slate-300"></i>
+                                ไม่พบบันทึกการรักษาตามเงื่อนไข
+                            </td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Add Treatment Modal -->
+<div id="addTreatmentModal" class="fixed inset-0 z-50 hidden overflow-y-auto bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl">
+        <div class="flex justify-between items-center pb-4 border-b border-slate-100">
+            <h3 class="text-lg font-heading font-semibold text-slate-800 flex items-center">
+                <i class="fa-solid fa-notes-medical text-clinic-600 mr-2"></i> บันทึกผลการตรวจรักษา (New Treatment)
+            </h3>
+            <button onclick="closeModal('addTreatmentModal')" class="text-slate-400 hover:text-slate-600">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+
+        <form id="addTreatmentForm" onsubmit="handleCreateTreatment(event)" class="mt-4 space-y-4">
+            <div>
+                <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">เชื่อมโยงกับคิวนัดหมาย (ถ้ามี)</label>
+                <select name="appointment_id" id="trAppointmentSelect" onchange="onAppointmentSelected(this.value)" class="w-full rounded-lg border-slate-200 border p-2.5 text-sm focus:ring-2 focus:ring-clinic-500 focus:outline-none">
+                    <option value="">-- ไม่เชื่อมโยง / เป็นการตรวจรักษาทันที --</option>
+                    {% for a in pending_appointments %}
+                    <option value="{{ a.Appointment_id }}" data-patient="{{ a.Patient_id }}" data-doctor="{{ a.Doctor_id }}">
+                        คิว #{{ a.Appointment_id }} - {{ a.Appointment_Date }} ({{ a.Appointment_time|clock }}) | {{ a.Patient_name }} กับ {{ a.Doctor_name }}
+                    </option>
+                    {% endfor %}
+                </select>
+                <p class="text-[11px] text-slate-400 mt-1">เมื่อบันทึกผลแล้ว คิวนัดหมายจะเปลี่ยนสถานะเป็น "Completed (ตรวจเสร็จสิ้น)" อัตโนมัติ</p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">คนไข้ <span class="text-rose-500">*</span></label>
+                    <select name="patient_id" id="trPatientSelect" required class="w-full rounded-lg border-slate-200 border p-2.5 text-sm focus:ring-2 focus:ring-clinic-500 focus:outline-none">
+                        <option value="">-- เลือกคนไข้ --</option>
+                        {% for p in global_patients %}
+                        <option value="{{ p.Patient_id }}">{{ p.Patient_id }} - {{ p.Patient_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">แพทย์ผู้ตรวจ <span class="text-rose-500">*</span></label>
+                    <select name="doctor_id" id="trDoctorSelect" required class="w-full rounded-lg border-slate-200 border p-2.5 text-sm focus:ring-2 focus:ring-clinic-500 focus:outline-none">
+                        <option value="">-- เลือกแพทย์ --</option>
+                        {% for d in global_doctors %}
+                        <option value="{{ d.Doctor_id }}">{{ d.Doctor_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">อาการสำคัญของผู้ป่วย (Symptom) <span class="text-rose-500">*</span></label>
+                <textarea name="symptom" required rows="2" placeholder="เช่น มีไข้สูง 38.5C ปวดหัว หนาวสั่น เจ็บคอ 2 วัน..." class="w-full rounded-lg border-slate-200 border p-2.5 text-sm focus:ring-2 focus:ring-clinic-500 focus:outline-none"></textarea>
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">ผลการวินิจฉัยโรค (Diagnosis) <span class="text-rose-500">*</span></label>
+                <input type="text" name="diagnosis" required placeholder="เช่น โรคไข้หวัดใหญ่ (Influenza Type A), หรือ ปรึกษาสุขภาพทั่วไป..." class="w-full rounded-lg border-slate-200 border p-2.5 text-sm focus:ring-2 focus:ring-clinic-500 focus:outline-none">
+            </div>
+
+            <div class="pt-4 border-t border-slate-100 flex justify-end space-x-3">
+                <button type="button" onclick="closeModal('addTreatmentModal')" class="px-4 py-2 border border-slate-300 rounded-lg text-sm text-slate-700 hover:bg-slate-50">
+                    ยกเลิก
+                </button>
+                <button type="submit" class="px-5 py-2 bg-clinic-600 hover:bg-clinic-700 text-white rounded-lg text-sm font-medium shadow-sm transition-all">
+                    บันทึกเวชระเบียน
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Edit Treatment Modal -->
+<div id="editTreatmentModal" class="fixed inset-0 z-50 hidden overflow-y-auto bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl">
+        <div class="flex justify-between items-center pb-4 border-b border-slate-100">
+            <h3 class="text-lg font-heading font-semibold text-slate-800 flex items-center">
+                <i class="fa-solid fa-pen-to-square text-clinic-600 mr-2"></i> แก้ไขเวชระเบียน TR-<span id="editTrIdDisplay"></span>
+            </h3>
+            <button onclick="closeModal('editTreatmentModal')" class="text-slate-400 hover:text-slate-600">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+
+        <form id="editTreatmentForm" onsubmit="handleUpdateTreatment(event)" class="mt-4 space-y-4">
+            <input type="hidden" name="treatment_id" id="editTrId">
+
+            <div>
+                <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">อาการสำคัญ (Symptom) <span class="text-rose-500">*</span></label>
+                <textarea name="symptom" id="editTrSymptom" required rows="3" class="w-full rounded-lg border-slate-200 border p-2.5 text-sm focus:ring-2 focus:ring-clinic-500 focus:outline-none"></textarea>
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">ผลการวินิจฉัย (Diagnosis) <span class="text-rose-500">*</span></label>
+                <input type="text" name="diagnosis" id="editTrDiagnosis" required class="w-full rounded-lg border-slate-200 border p-2.5 text-sm focus:ring-2 focus:ring-clinic-500 focus:outline-none">
+            </div>
+
+            <div class="pt-4 border-t border-slate-100 flex justify-end space-x-3">
+                <button type="button" onclick="closeModal('editTreatmentModal')" class="px-4 py-2 border border-slate-300 rounded-lg text-sm text-slate-700 hover:bg-slate-50">
+                    ยกเลิก
+                </button>
+                <button type="submit" class="px-5 py-2 bg-clinic-600 hover:bg-clinic-700 text-white rounded-lg text-sm font-medium shadow-sm transition-all">
+                    บันทึกการแก้ไข
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function onAppointmentSelected(appId) {
+    if (!appId) return;
+    const select = document.getElementById('trAppointmentSelect');
+    const option = select.options[select.selectedIndex];
+    const patientId = option.getAttribute('data-patient');
+    const doctorId = option.getAttribute('data-doctor');
+    if (patientId) document.getElementById('trPatientSelect').value = patientId;
+    if (doctorId) document.getElementById('trDoctorSelect').value = doctorId;
+}
+
+// Auto open modal if query params specify action=record
+const urlParams = new URLSearchParams(window.location.search);
+if (urlParams.get('action') === 'record') {
+    openModal('addTreatmentModal');
+    const appId = urlParams.get('appointment_id');
+    if (appId) {
+        const select = document.getElementById('trAppointmentSelect');
+        select.value = appId;
+        onAppointmentSelected(appId);
+    }
+}
+
+async function handleCreateTreatment(event) {
+    event.preventDefault();
+    const form = event.target;
+    try {
+        await submitForm(form, '/api/treatments', 'POST');
+        showToast('บันทึกผลการตรวจรักษาเรียบร้อยแล้ว');
+        closeModal('addTreatmentModal');
+        setTimeout(() => window.location.href = '/treatments', 600);
+    } catch (e) {
+        console.error(e);
+    }
+}
+
+function editTreatment(id, diagnosis, symptom) {
+    document.getElementById('editTrId').value = id;
+    document.getElementById('editTrIdDisplay').innerText = String(id).padStart(4, '0');
+    document.getElementById('editTrDiagnosis').value = diagnosis;
+    document.getElementById('editTrSymptom').value = symptom;
+    openModal('editTreatmentModal');
+}
+
+async function handleUpdateTreatment(event) {
+    event.preventDefault();
+    const form = event.target;
+    const id = document.getElementById('editTrId').value;
+    try {
+        await submitForm(form, `/api/treatments/${id}`, 'PUT');
+        showToast('อัปเดตเวชระเบียนเรียบร้อยแล้ว');
+        closeModal('editTreatmentModal');
+        setTimeout(() => window.location.reload(), 600);
+    } catch (e) {
+        console.error(e);
+    }
+}
+</script>
+{% endblock %}

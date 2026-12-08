@@ -1,0 +1,303 @@
+{% extends "base.html" %}
+
+{% block title %}แดชบอร์ดคลินิกและคิวตรวจวันนี้{% endblock %}
+
+{% block content %}
+<div class="space-y-8">
+    <!-- Welcome Banner -->
+    <div class="bg-gradient-to-r from-clinic-700 via-clinic-600 to-medical-blue rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden">
+        <div class="absolute -right-10 -bottom-10 opacity-10 text-white text-9xl pointer-events-none">
+            <i class="fa-solid fa-hospital"></i>
+        </div>
+        <div class="relative z-10 max-w-2xl">
+            <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-white/20 backdrop-blur-md text-white mb-3">
+                <i class="fa-regular fa-clock mr-1.5"></i> วันที่ปัจจุบัน: {{ today_formatted }}
+            </span>
+            <h1 class="text-2xl sm:text-3xl font-heading font-bold tracking-tight">
+                ยินดีต้อนรับสู่ระบบบริหารจัดการคลินิก
+            </h1>
+            <p class="mt-2 text-sm sm:text-base text-clinic-100 font-light leading-relaxed">
+                ระบบจัดการคิวนัดหมาย แพทย์ พยาบาล เวชระเบียน และข้อมูลผู้ป่วยแบบครบวงจร
+                รองรับคนไข้ที่มาปรึกษา หรือรับการรักษาอย่างมีประสิทธิภาพ
+            </p>
+            <div class="mt-5 flex flex-wrap gap-3">
+                <button onclick="openModal('quickAppModal')" class="inline-flex items-center px-4 py-2 bg-white text-clinic-800 rounded-xl font-heading font-semibold text-sm hover:bg-clinic-50 shadow-md transition-all">
+                    <i class="fa-solid fa-user-nurse mr-2 text-clinic-600"></i> จอง Walk-in (พยาบาล)
+                </button>
+                <a href="/patients?action=new" class="inline-flex items-center px-4 py-2 bg-clinic-800/40 hover:bg-clinic-800/60 border border-white/20 text-white rounded-xl font-heading font-medium text-sm transition-all">
+                    <i class="fa-solid fa-user-plus mr-2"></i> ลงทะเบียนคนไข้ใหม่
+                </a>
+                <button type="button" onclick="openModal('qrOnlineModal')" class="inline-flex items-center px-4 py-2 bg-sky-500/90 hover:bg-sky-500 border border-white/30 text-white rounded-xl font-heading font-medium text-sm shadow-md transition-all">
+                    <i class="fa-solid fa-qrcode mr-2"></i> QR / ลิงก์จองออนไลน์ (สำหรับคนไข้)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Stats Grid -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <!-- Card 1 -->
+        <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm clinic-card">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">คิวนัดตรวจวันนี้</p>
+                    <h3 class="text-3xl font-heading font-bold text-slate-800 mt-1">{{ stats.today_apps }}</h3>
+                    <p class="text-xs text-clinic-600 mt-1 font-medium">
+                        <i class="fa-solid fa-spinner fa-spin mr-1 text-clinic-500"></i> กำลังรอ/ตรวจ: {{ stats.today_active }} คิว
+                    </p>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-clinic-50 text-clinic-600 flex items-center justify-center text-xl">
+                    <i class="fa-solid fa-calendar-day"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- Card 2 -->
+        <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm clinic-card">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">คนไข้ในทะเบียน</p>
+                    <h3 class="text-3xl font-heading font-bold text-slate-800 mt-1">{{ stats.total_patients }}</h3>
+                    <p class="text-xs text-slate-500 mt-1">
+                        เบอร์โทรติดต่อ: {{ stats.total_phones }} เบอร์
+                    </p>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-xl">
+                    <i class="fa-solid fa-users"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- Card 3 -->
+        <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm clinic-card">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">บันทึกการรักษา/วินิจฉัย</p>
+                    <h3 class="text-3xl font-heading font-bold text-slate-800 mt-1">{{ stats.total_treatments }}</h3>
+                    <p class="text-xs text-emerald-600 mt-1 font-medium">
+                        <i class="fa-solid fa-circle-check mr-1"></i> เวชระเบียนครบถ้วน
+                    </p>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl">
+                    <i class="fa-solid fa-clipboard-check"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- Card 4 -->
+        <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm clinic-card">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">ทีมแพทย์ & พยาบาล</p>
+                    <h3 class="text-3xl font-heading font-bold text-slate-800 mt-1">{{ stats.total_doctors }} <span class="text-sm font-normal text-slate-400">แพทย์</span> / {{ stats.total_nurses }} <span class="text-sm font-normal text-slate-400">พยาบาล</span></h3>
+                    <p class="text-xs text-slate-500 mt-1">
+                        รองรับคิวตรวจตลอดวัน
+                    </p>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center text-xl">
+                    <i class="fa-solid fa-user-doctor"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Section: Today's Queue & Fast Workflow -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <!-- Today's Queue (Span 2) -->
+        <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+            <div class="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+                <div>
+                    <h2 class="font-heading font-semibold text-lg text-slate-800 flex items-center">
+                        <i class="fa-solid fa-hospital-user text-clinic-600 mr-2"></i> คิวตรวจวันนี้ (Today's Live Queue)
+                    </h2>
+                    <p class="text-xs text-slate-500 mt-0.5">รายชื่อคนไข้ที่มีนัดหมายในวันที่ {{ today_formatted }}</p>
+                </div>
+                <a href="/appointments" class="text-xs font-semibold text-clinic-600 hover:text-clinic-700 flex items-center">
+                    ดูคิวทั้งหมด <i class="fa-solid fa-chevron-right ml-1 text-[10px]"></i>
+                </a>
+            </div>
+
+            <div class="overflow-x-auto flex-1 custom-scrollbar">
+                <table class="w-full text-left border-collapse text-sm">
+                    <thead>
+                        <tr class="bg-slate-50/80 text-slate-500 font-semibold text-xs border-b border-slate-200">
+                            <th class="py-3 px-4">เวลา</th>
+                            <th class="py-3 px-4">คนไข้</th>
+                            <th class="py-3 px-4">แพทย์ผู้ตรวจ</th>
+                            <th class="py-3 px-4">สถานะคิว</th>
+                            <th class="py-3 px-4 text-center">จัดการ</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        {% if today_appointments %}
+                            {% for app in today_appointments %}
+                            <tr class="hover:bg-slate-50/80 transition-colors">
+                                <td class="py-3.5 px-4 font-mono font-medium text-slate-800">
+                                    <span class="inline-flex items-center text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                                        <i class="fa-regular fa-clock mr-1 text-slate-400"></i> {{ app.Appointment_time|clock }}
+                                    </span>
+                                </td>
+                                <td class="py-3.5 px-4">
+                                    <div class="font-medium text-slate-800">{{ app.Patient_name }}</div>
+                                    <div class="text-xs text-slate-400">HN #{{ app.Patient_id }} {% if app.Patient_phone %}&bull; {{ app.Patient_phone }}{% endif %}</div>
+                                </td>
+                                <td class="py-3.5 px-4 text-slate-600">
+                                    <div class="text-xs font-medium">{{ app.Doctor_name }}</div>
+                                    <div class="text-[11px] text-slate-400">พยาบาล: {{ app.Nurse_name or 'จองออนไลน์' }}</div>
+                                </td>
+                                <td class="py-3.5 px-4">
+                                    {% if app.Status == 'Scheduled' %}
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium badge-scheduled">
+                                        <i class="fa-regular fa-clock mr-1 text-[10px]"></i> รอนัดตรวจ
+                                    </span>
+                                    {% elif app.Status == 'In-Progress' %}
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium badge-in-progress live-pulse">
+                                        <i class="fa-solid fa-spinner fa-spin mr-1 text-[10px]"></i> กำลังตรวจ
+                                    </span>
+                                    {% elif app.Status == 'Completed' %}
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium badge-completed">
+                                        <i class="fa-solid fa-check mr-1 text-[10px]"></i> ตรวจเสร็จสิ้น
+                                    </span>
+                                    {% else %}
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium badge-cancelled">
+                                        <i class="fa-solid fa-ban mr-1 text-[10px]"></i> ยกเลิก
+                                    </span>
+                                    {% endif %}
+                                </td>
+                                <td class="py-3.5 px-4 text-center">
+                                    <div class="flex items-center justify-center space-x-1.5">
+                                        <!-- If scheduled, quick button to start in-progress -->
+                                        {% if app.Status == 'Scheduled' %}
+                                        <button onclick="updateAppointmentStatus({{ app.Appointment_id }}, 'In-Progress')" title="เรียกเข้าห้องตรวจ" class="p-1.5 rounded-lg text-blue-600 hover:bg-blue-50 transition-colors text-xs font-medium border border-blue-200">
+                                            <i class="fa-solid fa-stethoscope mr-1"></i> เข้าตรวจ
+                                        </button>
+                                        {% endif %}
+
+                                        <!-- If in-progress or scheduled, button to complete & add treatment -->
+                                        {% if app.Status in ['Scheduled', 'In-Progress'] %}
+                                        <a href="/treatments?action=record&appointment_id={{ app.Appointment_id }}" title="บันทึกผลการตรวจ" class="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 transition-colors text-xs font-medium border border-emerald-200">
+                                            <i class="fa-solid fa-notes-medical mr-1"></i> บันทึกรักษา
+                                        </a>
+                                        {% endif %}
+
+                                        <!-- Quick status dropdown -->
+                                        <select onchange="updateAppointmentStatus({{ app.Appointment_id }}, this.value)" class="text-xs border border-slate-200 rounded p-1 text-slate-600 bg-white">
+                                            <option value="">เปลี่ยนสถานะ...</option>
+                                            <option value="Scheduled">Scheduled</option>
+                                            <option value="In-Progress">In-Progress</option>
+                                            <option value="Completed">Completed</option>
+                                            <option value="Cancelled">Cancelled</option>
+                                        </select>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        {% else %}
+                            <tr>
+                                <td colspan="5" class="py-8 text-center text-slate-400">
+                                    <i class="fa-regular fa-calendar-xmark text-3xl mb-2 block text-slate-300"></i>
+                                    ไม่มีคิวนัดหมายสำหรับวันนี้ หรือคิวทั้งหมดได้รับการตรวจเรียบร้อยแล้ว
+                                </td>
+                            </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Right Side: Doctors on Duty & Quick Tools -->
+        <div class="space-y-6">
+            <!-- Doctor Availability -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                    <h3 class="font-heading font-semibold text-slate-800 text-sm flex items-center">
+                        <i class="fa-solid fa-user-doctor text-clinic-600 mr-2"></i> แพทย์และเวลาออกตรวจ
+                    </h3>
+                    <a href="/staff" class="text-xs text-clinic-600 hover:underline">จัดการ</a>
+                </div>
+                <div class="divide-y divide-slate-100 mt-3">
+                    {% for doc in global_doctors %}
+                    <div class="py-2.5 flex items-start justify-between">
+                        <div>
+                            <p class="text-sm font-medium text-slate-800">{{ doc.Doctor_name }}</p>
+                            <p class="text-xs text-slate-500 flex items-center mt-0.5">
+                                <i class="fa-regular fa-clock text-slate-400 mr-1 text-[11px]"></i> {{ doc.Doctor_time }}
+                            </p>
+                        </div>
+                        <span class="text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-medium border border-emerald-100">
+                            พร้อมตรวจ
+                        </span>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- Clinic Note / Scope Clarification -->
+            <div class="bg-clinic-50/70 border border-clinic-200/80 rounded-2xl p-5 text-sm text-clinic-900">
+                <div class="flex items-start space-x-3">
+                    <i class="fa-solid fa-circle-info text-clinic-600 text-lg mt-0.5"></i>
+                    <div>
+                        <h4 class="font-heading font-semibold text-clinic-800">บริบทของคลินิก (Clinic Context)</h4>
+                        <p class="text-xs text-clinic-700 mt-1 leading-relaxed">
+                            ระบบนี้ออกแบบตาม ER Diagram ที่แปลงสู่ Relational Table แล้ว:
+                            คนไข้สามารถจองคิวออนไลน์หรือวอร์คอินเข้ามาพบแพทย์เพื่อ <strong>"ปรึกษาอย่างเดียว"</strong> หรือ <strong>"รับการรักษา"</strong> ก็ได้ จึงออกแบบตาราง Treatment แยกออกจาก Appointment โดยชัดเจนตามหลัก Relational Database 3NF
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Treatments Section -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+            <div>
+                <h3 class="font-heading font-semibold text-base text-slate-800 flex items-center">
+                    <i class="fa-solid fa-file-medical text-clinic-600 mr-2"></i> บันทึกเวชระเบียนและการรักษาล่าสุด (Recent Medical Records)
+                </h3>
+                <p class="text-xs text-slate-500 mt-0.5">รายการประวัติการวินิจฉัยและอาการของผู้ป่วยที่ได้รับการบันทึก</p>
+            </div>
+            <a href="/treatments" class="text-xs font-semibold text-clinic-600 hover:text-clinic-700 flex items-center">
+                ดูประวัติทั้งหมด <i class="fa-solid fa-chevron-right ml-1 text-[10px]"></i>
+            </a>
+        </div>
+
+        <div class="overflow-x-auto custom-scrollbar">
+            <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                    <tr class="bg-slate-50/80 text-slate-500 font-semibold text-xs border-b border-slate-200">
+                        <th class="py-3 px-4">รหัสการรักษา</th>
+                        <th class="py-3 px-4">ผู้ป่วย</th>
+                        <th class="py-3 px-4">แพทย์ผู้วินิจฉัย</th>
+                        <th class="py-3 px-4">อาการสำคัญ (Symptom)</th>
+                        <th class="py-3 px-4">ผลการวินิจฉัย (Diagnosis)</th>
+                        <th class="py-3 px-4">อ้างอิงคิว</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for tr in recent_treatments %}
+                    <tr class="hover:bg-slate-50/80 transition-colors">
+                        <td class="py-3.5 px-4 font-mono text-xs font-semibold text-clinic-700">TR-{{ "%04d"|format(tr.Treatment_id) }}</td>
+                        <td class="py-3.5 px-4 font-medium text-slate-800">{{ tr.Patient_name }}</td>
+                        <td class="py-3.5 px-4 text-slate-600 text-xs">{{ tr.Doctor_name }}</td>
+                        <td class="py-3.5 px-4 text-xs text-slate-600 max-w-xs truncate">{{ tr.Symptom }}</td>
+                        <td class="py-3.5 px-4">
+                            <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium bg-teal-50 text-teal-800 border border-teal-200">
+                                {{ tr.Diagnosis }}
+                            </span>
+                        </td>
+                        <td class="py-3.5 px-4 text-xs text-slate-400 font-mono">
+                            {% if tr.Appointment_id %}
+                            APP #{{ tr.Appointment_id }}
+                            {% else %}
+                            <span class="text-slate-300">-</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

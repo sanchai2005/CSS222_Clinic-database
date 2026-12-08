@@ -1,0 +1,306 @@
+{% extends "base.html" %}
+
+{% block title %}จัดการคิวนัดหมาย (Appointment Management){% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <!-- Header & Action -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-heading font-bold text-slate-800 flex items-center">
+                <i class="fa-regular fa-calendar-check text-clinic-600 mr-2.5"></i> ตารางคิวนัดหมาย (Appointments)
+            </h1>
+            <p class="text-sm text-slate-500 mt-1">
+                จัดการคิวจอง ทั้งคนไข้ Walk-in หน้าร้าน และ Online Booking รองรับการเลื่อน ปรับสถานะ และบันทึกผลการตรวจ
+            </p>
+        </div>
+        <div class="flex items-center space-x-2.5">
+            <button type="button" onclick="openModal('qrOnlineModal')" class="inline-flex items-center px-4 py-2.5 bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 rounded-xl text-sm font-medium transition-all">
+                <i class="fa-solid fa-qrcode mr-2"></i> QR จองออนไลน์
+            </button>
+            <button onclick="openModal('quickAppModal')" class="inline-flex items-center px-4 py-2.5 bg-clinic-600 hover:bg-clinic-700 text-white rounded-xl text-sm font-medium shadow-sm transition-all">
+                <i class="fa-solid fa-user-nurse mr-2"></i> จอง Walk-in (พยาบาล)
+            </button>
+        </div>
+    </div>
+
+    <!-- Filter & Search Bar -->
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <form method="GET" action="/appointments" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-4">
+            <div>
+                <label class="block text-xs font-semibold uppercase text-slate-400 mb-1">วันที่นัดหมาย</label>
+                <input type="date" name="date" value="{{ selected_date }}" class="w-full rounded-lg border-slate-200 border p-2 text-sm focus:ring-2 focus:ring-clinic-500 focus:outline-none">
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold uppercase text-slate-400 mb-1">สถานะคิว</label>
+                <select name="status" class="w-full rounded-lg border-slate-200 border p-2 text-sm focus:ring-2 focus:ring-clinic-500 focus:outline-none">
+                    <option value="">-- ทั้งหมดทุกสถานะ --</option>
+                    <option value="Scheduled" {% if selected_status == 'Scheduled' %}selected{% endif %}>รอนัดตรวจ (Scheduled)</option>
+                    <option value="In-Progress" {% if selected_status == 'In-Progress' %}selected{% endif %}>กำลังรับบริการ (In-Progress)</option>
+                    <option value="Completed" {% if selected_status == 'Completed' %}selected{% endif %}>เสร็จสิ้น (Completed)</option>
+                    <option value="Cancelled" {% if selected_status == 'Cancelled' %}selected{% endif %}>ยกเลิกนัด (Cancelled)</option>
+                </select>
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold uppercase text-slate-400 mb-1">แพทย์ผู้ตรวจ</label>
+                <select name="doctor_id" class="w-full rounded-lg border-slate-200 border p-2 text-sm focus:ring-2 focus:ring-clinic-500 focus:outline-none">
+                    <option value="">-- แพทย์ทุกคน --</option>
+                    {% for doc in global_doctors %}
+                    <option value="{{ doc.Doctor_id }}" {% if selected_doctor == doc.Doctor_id|string %}selected{% endif %}>{{ doc.Doctor_name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold uppercase text-slate-400 mb-1">ช่องทางการจอง</label>
+                <select name="channel" class="w-full rounded-lg border-slate-200 border p-2 text-sm focus:ring-2 focus:ring-clinic-500 focus:outline-none">
+                    <option value="">-- ทั้ง Walk-in & Online --</option>
+                    <option value="walkin" {% if selected_channel == 'walkin' %}selected{% endif %}>Walk-in (พยาบาลทำนัด)</option>
+                    <option value="online" {% if selected_channel == 'online' %}selected{% endif %}>จองออนไลน์ (Online)</option>
+                </select>
+            </div>
+
+            <div class="flex items-end space-x-2">
+                <button type="submit" class="flex-1 py-2 px-4 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-sm font-medium transition-colors">
+                    <i class="fa-solid fa-filter mr-1.5"></i> กรองข้อมูล
+                </button>
+                <a href="/appointments" class="py-2 px-3 border border-slate-300 hover:bg-slate-50 text-slate-600 rounded-lg text-sm text-center">
+                    ล้างค่า
+                </a>
+            </div>
+        </form>
+    </div>
+
+    <!-- Appointments Table -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+            <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                ผลการค้นหา: พบ {{ appointments|length }} รายการ
+            </span>
+            <span class="text-xs text-slate-400">
+                คลิกที่สถานะเพื่อเปลี่ยนสถานะแบบด่วน
+            </span>
+        </div>
+
+        <div class="overflow-x-auto custom-scrollbar">
+            <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                    <tr class="bg-slate-50/80 text-slate-500 font-semibold text-xs border-b border-slate-200">
+                        <th class="py-3 px-4">รหัสคิว</th>
+                        <th class="py-3 px-4">วัน - เวลานัด</th>
+                        <th class="py-3 px-4">คนไข้ (ผู้รับบริการ)</th>
+                        <th class="py-3 px-4">แพทย์ผู้ตรวจ</th>
+                        <th class="py-3 px-4">พยาบาลผู้รับเรื่อง</th>
+                        <th class="py-3 px-4">ระยะเวลา</th>
+                        <th class="py-3 px-4">สถานะคิว</th>
+                        <th class="py-3 px-4">ผลการรักษา</th>
+                        <th class="py-3 px-4 text-center">การจัดการ</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% if appointments %}
+                        {% for app in appointments %}
+                        <tr class="hover:bg-slate-50/80 transition-colors">
+                            <td class="py-3.5 px-4 font-mono font-medium text-xs text-slate-500">
+                                #{{ app.Appointment_id }}
+                            </td>
+                            <td class="py-3.5 px-4">
+                                <div class="font-medium text-slate-800">{{ app.Appointment_Date }}</div>
+                                <div class="text-xs text-slate-500 font-mono">{{ app.Appointment_time|clock }} น.</div>
+                            </td>
+                            <td class="py-3.5 px-4">
+                                <div class="font-medium text-slate-800">{{ app.Patient_name }}</div>
+                                <div class="text-xs text-slate-400">
+                                    <i class="fa-solid fa-phone text-[10px] mr-1"></i>{{ app.Patient_phone or 'ไม่มีเบอร์' }}
+                                </div>
+                            </td>
+                            <td class="py-3.5 px-4 text-slate-700 text-xs font-medium">
+                                {{ app.Doctor_name }}
+                            </td>
+                            <td class="py-3.5 px-4 text-slate-500 text-xs">
+                                {% if app.Nurse_name %}
+                                    <span class="inline-flex items-center text-teal-700 bg-teal-50 border border-teal-100 px-2 py-0.5 rounded text-[11px]">
+                                        <i class="fa-solid fa-user-nurse mr-1 text-teal-600"></i> Walk-in: {{ app.Nurse_name }}
+                                    </span>
+                                {% else %}
+                                    <span class="inline-flex items-center text-blue-700 bg-blue-50 border border-blue-100 px-2 py-0.5 rounded text-[11px]">
+                                        <i class="fa-solid fa-globe mr-1"></i> จองออนไลน์ (Online)
+                                    </span>
+                                {% endif %}
+                            </td>
+                            <td class="py-3.5 px-4 text-xs font-mono text-slate-600">
+                                {{ app.Duration }} นาที
+                            </td>
+                            <td class="py-3.5 px-4">
+                                <select onchange="updateAppointmentStatus({{ app.Appointment_id }}, this.value)" class="text-xs font-medium rounded-full px-2.5 py-1 border 
+                                    {% if app.Status == 'Scheduled' %}badge-scheduled
+                                    {% elif app.Status == 'In-Progress' %}badge-in-progress
+                                    {% elif app.Status == 'Completed' %}badge-completed
+                                    {% else %}badge-cancelled{% endif %} focus:outline-none cursor-pointer">
+                                    <option value="Scheduled" {% if app.Status == 'Scheduled' %}selected{% endif %}>Scheduled (รอนัด)</option>
+                                    <option value="In-Progress" {% if app.Status == 'In-Progress' %}selected{% endif %}>In-Progress (เข้าตรวจ)</option>
+                                    <option value="Completed" {% if app.Status == 'Completed' %}selected{% endif %}>Completed (เสร็จสิ้น)</option>
+                                    <option value="Cancelled" {% if app.Status == 'Cancelled' %}selected{% endif %}>Cancelled (ยกเลิก)</option>
+                                </select>
+                            </td>
+                            <td class="py-3.5 px-4 text-xs">
+                                {% if app.Treatment_id %}
+                                    <a href="/treatments?highlight={{ app.Treatment_id }}" class="inline-flex items-center px-2 py-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded text-xs font-medium border border-emerald-200">
+                                        <i class="fa-solid fa-circle-check mr-1 text-emerald-500"></i> TR-{{ "%04d"|format(app.Treatment_id) }}
+                                    </a>
+                                {% else %}
+                                    {% if app.Status != 'Cancelled' %}
+                                    <a href="/treatments?action=record&appointment_id={{ app.Appointment_id }}" class="inline-flex items-center text-xs text-clinic-600 hover:text-clinic-800 font-medium">
+                                        <i class="fa-solid fa-plus-circle mr-1"></i> บันทึกรักษา
+                                    </a>
+                                    {% else %}
+                                    <span class="text-slate-300">-</span>
+                                    {% endif %}
+                                {% endif %}
+                            </td>
+                            <td class="py-3.5 px-4 text-center">
+                                <div class="flex items-center justify-center space-x-1">
+                                    <button onclick="editAppointment({{ app.Appointment_id }}, '{{ app.Patient_id }}', '{{ app.Doctor_id }}', '{{ app.Nurse_id or '' }}', '{{ app.Appointment_Date }}', '{{ app.Appointment_time|clock }}', '{{ app.Duration }}', '{{ app.Status }}')" title="แก้ไขการนัดหมาย" class="p-1.5 text-slate-500 hover:text-clinic-600 hover:bg-slate-100 rounded-lg transition-colors">
+                                        <i class="fa-regular fa-pen-to-square"></i>
+                                    </button>
+                                    <button onclick="deleteEntity('/api/appointments', {{ app.Appointment_id }}, 'คิวนัดหมาย')" title="ลบคิวนัดหมาย" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors">
+                                        <i class="fa-regular fa-trash-can"></i>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="9" class="py-12 text-center text-slate-400">
+                                <i class="fa-regular fa-folder-open text-4xl mb-3 block text-slate-300"></i>
+                                ไม่พบคิวนัดหมายตามเงื่อนไขที่เลือก
+                            </td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Appointment Modal -->
+<div id="editAppModal" class="fixed inset-0 z-50 hidden overflow-y-auto bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl">
+        <div class="flex justify-between items-center pb-4 border-b border-slate-100">
+            <h3 class="text-lg font-heading font-semibold text-slate-800 flex items-center">
+                <i class="fa-solid fa-pen-to-square text-clinic-600 mr-2"></i> แก้ไขข้อมูลการนัดหมาย #<span id="editAppIdDisplay"></span>
+            </h3>
+            <button onclick="closeModal('editAppModal')" class="text-slate-400 hover:text-slate-600">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+
+        <form id="editAppForm" onsubmit="handleUpdateAppointment(event)" class="mt-4 space-y-4">
+            <input type="hidden" name="appointment_id" id="editAppId">
+
+            <div>
+                <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">คนไข้ <span class="text-rose-500">*</span></label>
+                <select name="patient_id" id="editAppPatient" required class="w-full rounded-lg border-slate-200 border p-2.5 text-sm focus:ring-2 focus:ring-clinic-500 focus:outline-none">
+                    {% for p in global_patients %}
+                    <option value="{{ p.Patient_id }}">{{ p.Patient_id }} - {{ p.Patient_name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">แพทย์ <span class="text-rose-500">*</span></label>
+                    <select name="doctor_id" id="editAppDoctor" required class="w-full rounded-lg border-slate-200 border p-2.5 text-sm focus:ring-2 focus:ring-clinic-500 focus:outline-none">
+                        {% for d in global_doctors %}
+                        <option value="{{ d.Doctor_id }}">{{ d.Doctor_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">พยาบาลผู้รับเรื่อง</label>
+                    <select name="nurse_id" id="editAppNurse" class="w-full rounded-lg border-slate-200 border p-2.5 text-sm focus:ring-2 focus:ring-clinic-500 focus:outline-none">
+                        <option value="">-- ไม่ระบุ / ออนไลน์ --</option>
+                        {% for n in global_nurses %}
+                        <option value="{{ n.Nurse_id }}">{{ n.Nurse_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">วันที่นัด <span class="text-rose-500">*</span></label>
+                    <input type="date" name="appointment_date" id="editAppDate" required class="w-full rounded-lg border-slate-200 border p-2 text-sm focus:ring-2 focus:ring-clinic-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">เวลานัด <span class="text-rose-500">*</span></label>
+                    <input type="time" name="appointment_time" id="editAppTime" required class="w-full rounded-lg border-slate-200 border p-2 text-sm focus:ring-2 focus:ring-clinic-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">ระยะเวลา</label>
+                    <select name="duration" id="editAppDuration" class="w-full rounded-lg border-slate-200 border p-2 text-sm focus:ring-2 focus:ring-clinic-500">
+                        <option value="15">15 นาที</option>
+                        <option value="20">20 นาที</option>
+                        <option value="30">30 นาที</option>
+                        <option value="45">45 นาที</option>
+                        <option value="60">60 นาที</option>
+                    </select>
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">สถานะ</label>
+                <select name="status" id="editAppStatus" class="w-full rounded-lg border-slate-200 border p-2.5 text-sm focus:ring-2 focus:ring-clinic-500">
+                    <option value="Scheduled">Scheduled (รอนัด)</option>
+                    <option value="In-Progress">In-Progress (กำลังตรวจ)</option>
+                    <option value="Completed">Completed (เสร็จสิ้น)</option>
+                    <option value="Cancelled">Cancelled (ยกเลิก)</option>
+                </select>
+            </div>
+
+            <div class="pt-4 border-t border-slate-100 flex justify-end space-x-3">
+                <button type="button" onclick="closeModal('editAppModal')" class="px-4 py-2 border border-slate-300 rounded-lg text-sm text-slate-700 hover:bg-slate-50">
+                    ยกเลิก
+                </button>
+                <button type="submit" class="px-5 py-2 bg-clinic-600 hover:bg-clinic-700 text-white rounded-lg text-sm font-medium shadow-sm transition-all">
+                    บันทึกการเปลี่ยนแปลง
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function editAppointment(id, patientId, doctorId, nurseId, date, time, duration, status) {
+    document.getElementById('editAppId').value = id;
+    document.getElementById('editAppIdDisplay').innerText = id;
+    document.getElementById('editAppPatient').value = patientId;
+    document.getElementById('editAppDoctor').value = doctorId;
+    document.getElementById('editAppNurse').value = nurseId;
+    document.getElementById('editAppDate').value = date;
+    document.getElementById('editAppTime').value = time.substring(0, 5);
+    document.getElementById('editAppDuration').value = duration;
+    document.getElementById('editAppStatus').value = status;
+    openModal('editAppModal');
+}
+
+async function handleUpdateAppointment(event) {
+    event.preventDefault();
+    const form = event.target;
+    const id = document.getElementById('editAppId').value;
+    try {
+        await submitForm(form, `/api/appointments/${id}`, 'PUT');
+        showToast('อัปเดตข้อมูลการนัดหมายสำเร็จ');
+        closeModal('editAppModal');
+        setTimeout(() => window.location.reload(), 600);
+    } catch (e) {
+        console.error(e);
+    }
+}
+</script>
+{% endblock %}

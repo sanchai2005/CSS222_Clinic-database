@@ -1,0 +1,319 @@
+{% extends "base.html" %}
+
+{% block title %}ข้อมูลแพทย์และพยาบาล (Medical Staff){% endblock %}
+
+{% block content %}
+<div class="space-y-8">
+    <!-- Header -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-heading font-bold text-slate-800 flex items-center">
+                <i class="fa-solid fa-user-doctor text-clinic-600 mr-2.5"></i> บุคลากรทางการแพทย์ (Doctors & Nurses)
+            </h1>
+            <p class="text-sm text-slate-500 mt-1">
+                จัดการข้อมูลแพทย์ผู้ออกตรวจ และพยาบาลผู้จัดคิวนัดหมาย พร้อมเวลาปฏิบัติงานและเบอร์โทรศัพท์ติดต่อ
+            </p>
+        </div>
+        <div class="flex space-x-3">
+            <button onclick="openModal('addDoctorModal')" class="inline-flex items-center px-4 py-2 bg-clinic-600 hover:bg-clinic-700 text-white rounded-xl text-sm font-medium shadow-sm transition-all">
+                <i class="fa-solid fa-plus mr-1.5"></i> เพิ่มแพทย์
+            </button>
+            <button onclick="openModal('addNurseModal')" class="inline-flex items-center px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-sm font-medium shadow-sm transition-all">
+                <i class="fa-solid fa-plus mr-1.5"></i> เพิ่มพยาบาล
+            </button>
+        </div>
+    </div>
+
+    <!-- Section 1: Doctors -->
+    <div class="space-y-4">
+        <div class="flex items-center justify-between pb-2 border-b border-slate-200">
+            <h2 class="text-lg font-heading font-semibold text-slate-800 flex items-center">
+                <i class="fa-solid fa-stethoscope text-clinic-600 mr-2"></i> แพทย์ประจำคลินิก (Doctors)
+                <span class="ml-2 text-xs font-normal text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full">{{ doctors|length }} ท่าน</span>
+            </h2>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {% for doc in doctors %}
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm clinic-card flex flex-col justify-between">
+                <div>
+                    <div class="flex items-start justify-between">
+                        <div class="w-11 h-11 rounded-xl bg-clinic-50 text-clinic-600 flex items-center justify-center text-xl">
+                            <i class="fa-solid fa-user-doctor"></i>
+                        </div>
+                        <div class="flex space-x-1">
+                            <button onclick="editDoctor({{ doc.Doctor_id }}, '{{ doc.Doctor_name }}', '{{ doc.Doctor_time }}', '{{ doc.phones or '' }}')" class="p-1.5 text-slate-400 hover:text-clinic-600 rounded-lg">
+                                <i class="fa-regular fa-pen-to-square"></i>
+                            </button>
+                            <button onclick="deleteEntity('/api/doctors', {{ doc.Doctor_id }}, 'ข้อมูลแพทย์')" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg">
+                                <i class="fa-regular fa-trash-can"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <h3 class="font-heading font-semibold text-base text-slate-800 mt-3">{{ doc.Doctor_name }}</h3>
+                    <div class="mt-2 text-xs text-slate-500 space-y-1">
+                        <p class="flex items-center">
+                            <i class="fa-regular fa-clock text-slate-400 mr-1.5"></i> <strong>เวลาออกตรวจ:</strong> {{ doc.Doctor_time }}
+                        </p>
+                    </div>
+                </div>
+
+                <div class="mt-4 pt-3 border-t border-slate-100">
+                    <p class="text-[11px] font-semibold uppercase text-slate-400 mb-1.5">เบอร์ติดต่อ (DoctorPhone):</p>
+                    <div class="flex flex-wrap gap-1">
+                        {% if doc.phones %}
+                            {% for ph in doc.phones.split(',') %}
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-mono bg-slate-50 text-slate-700 border border-slate-200">
+                                <i class="fa-solid fa-phone text-[9px] mr-1 text-slate-400"></i> {{ ph.strip() }}
+                            </span>
+                            {% endfor %}
+                        {% else %}
+                            <span class="text-xs text-slate-300">ไม่มีเบอร์โทรศัพท์</span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Section 2: Nurses -->
+    <div class="space-y-4 pt-4">
+        <div class="flex items-center justify-between pb-2 border-b border-slate-200">
+            <h2 class="text-lg font-heading font-semibold text-slate-800 flex items-center">
+                <i class="fa-solid fa-user-nurse text-blue-600 mr-2"></i> พยาบาลประจำคลินิก (Nurses)
+                <span class="ml-2 text-xs font-normal text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full">{{ nurses|length }} ท่าน</span>
+            </h2>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {% for n in nurses %}
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm clinic-card flex flex-col justify-between">
+                <div>
+                    <div class="flex items-start justify-between">
+                        <div class="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-xl">
+                            <i class="fa-solid fa-user-nurse"></i>
+                        </div>
+                        <div class="flex space-x-1">
+                            <button onclick="editNurse({{ n.Nurse_id }}, '{{ n.Nurse_name }}', '{{ n.Nurse_time }}', '{{ n.phones or '' }}')" class="p-1.5 text-slate-400 hover:text-blue-600 rounded-lg">
+                                <i class="fa-regular fa-pen-to-square"></i>
+                            </button>
+                            <button onclick="deleteEntity('/api/nurses', {{ n.Nurse_id }}, 'ข้อมูลพยาบาล')" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg">
+                                <i class="fa-regular fa-trash-can"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <h3 class="font-heading font-semibold text-base text-slate-800 mt-3">{{ n.Nurse_name }}</h3>
+                    <div class="mt-2 text-xs text-slate-500 space-y-1">
+                        <p class="flex items-center">
+                            <i class="fa-regular fa-clock text-slate-400 mr-1.5"></i> <strong>เวลาเข้าเวร:</strong> {{ n.Nurse_time }}
+                        </p>
+                    </div>
+                </div>
+
+                <div class="mt-4 pt-3 border-t border-slate-100">
+                    <p class="text-[11px] font-semibold uppercase text-slate-400 mb-1.5">เบอร์ติดต่อ (NursePhone):</p>
+                    <div class="flex flex-wrap gap-1">
+                        {% if n.phones %}
+                            {% for ph in n.phones.split(',') %}
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-mono bg-slate-50 text-slate-700 border border-slate-200">
+                                <i class="fa-solid fa-phone text-[9px] mr-1 text-slate-400"></i> {{ ph.strip() }}
+                            </span>
+                            {% endfor %}
+                        {% else %}
+                            <span class="text-xs text-slate-300">ไม่มีเบอร์โทรศัพท์</span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<!-- Add Doctor Modal -->
+<div id="addDoctorModal" class="fixed inset-0 z-50 hidden overflow-y-auto bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl">
+        <div class="flex justify-between items-center pb-4 border-b border-slate-100">
+            <h3 class="text-lg font-heading font-semibold text-slate-800 flex items-center">
+                <i class="fa-solid fa-user-doctor text-clinic-600 mr-2"></i> เพิ่มแพทย์ใหม่
+            </h3>
+            <button onclick="closeModal('addDoctorModal')" class="text-slate-400 hover:text-slate-600">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+
+        <form id="addDoctorForm" onsubmit="handleCreateDoctor(event)" class="mt-4 space-y-4">
+            <div>
+                <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">ชื่อแพทย์ <span class="text-rose-500">*</span></label>
+                <input type="text" name="doctor_name" required placeholder="เช่น นพ. เอกชัย สว่างจิต" class="w-full rounded-lg border-slate-200 border p-2.5 text-sm focus:ring-2 focus:ring-clinic-500">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">เวลาออกตรวจ <span class="text-rose-500">*</span></label>
+                <input type="text" name="doctor_time" required placeholder="เช่น จันทร์ - พุธ 09:00 - 16:00" class="w-full rounded-lg border-slate-200 border p-2.5 text-sm focus:ring-2 focus:ring-clinic-500">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">เบอร์โทรศัพท์ (ใส่หลายเบอร์ได้ คั่นด้วย ,)</label>
+                <input type="text" name="phones" placeholder="เช่น 02-555-0199, 081-999-8888" class="w-full rounded-lg border-slate-200 border p-2.5 text-sm focus:ring-2 focus:ring-clinic-500">
+            </div>
+            <div class="pt-4 border-t border-slate-100 flex justify-end space-x-3">
+                <button type="button" onclick="closeModal('addDoctorModal')" class="px-4 py-2 border border-slate-300 rounded-lg text-sm text-slate-700">ยกเลิก</button>
+                <button type="submit" class="px-5 py-2 bg-clinic-600 hover:bg-clinic-700 text-white rounded-lg text-sm font-medium">บันทึกแพทย์</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Edit Doctor Modal -->
+<div id="editDoctorModal" class="fixed inset-0 z-50 hidden overflow-y-auto bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl">
+        <div class="flex justify-between items-center pb-4 border-b border-slate-100">
+            <h3 class="text-lg font-heading font-semibold text-slate-800">แก้ไขข้อมูลแพทย์</h3>
+            <button onclick="closeModal('editDoctorModal')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+        </div>
+        <form id="editDoctorForm" onsubmit="handleUpdateDoctor(event)" class="mt-4 space-y-4">
+            <input type="hidden" name="doctor_id" id="editDocId">
+            <div>
+                <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">ชื่อแพทย์ <span class="text-rose-500">*</span></label>
+                <input type="text" name="doctor_name" id="editDocName" required class="w-full rounded-lg border-slate-200 border p-2.5 text-sm focus:ring-2 focus:ring-clinic-500">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">เวลาออกตรวจ <span class="text-rose-500">*</span></label>
+                <input type="text" name="doctor_time" id="editDocTime" required class="w-full rounded-lg border-slate-200 border p-2.5 text-sm focus:ring-2 focus:ring-clinic-500">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">เบอร์โทรศัพท์ (คั่นด้วย ,)</label>
+                <input type="text" name="phones" id="editDocPhones" class="w-full rounded-lg border-slate-200 border p-2.5 text-sm focus:ring-2 focus:ring-clinic-500">
+            </div>
+            <div class="pt-4 border-t border-slate-100 flex justify-end space-x-3">
+                <button type="button" onclick="closeModal('editDoctorModal')" class="px-4 py-2 border border-slate-300 rounded-lg text-sm text-slate-700">ยกเลิก</button>
+                <button type="submit" class="px-5 py-2 bg-clinic-600 hover:bg-clinic-700 text-white rounded-lg text-sm font-medium">บันทึกการแก้ไข</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Add Nurse Modal -->
+<div id="addNurseModal" class="fixed inset-0 z-50 hidden overflow-y-auto bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl">
+        <div class="flex justify-between items-center pb-4 border-b border-slate-100">
+            <h3 class="text-lg font-heading font-semibold text-slate-800 flex items-center">
+                <i class="fa-solid fa-user-nurse text-blue-600 mr-2"></i> เพิ่มพยาบาลใหม่
+            </h3>
+            <button onclick="closeModal('addNurseModal')" class="text-slate-400 hover:text-slate-600">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+
+        <form id="addNurseForm" onsubmit="handleCreateNurse(event)" class="mt-4 space-y-4">
+            <div>
+                <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">ชื่อพยาบาล <span class="text-rose-500">*</span></label>
+                <input type="text" name="nurse_name" required placeholder="เช่น พว. ปรียานุช รัตน์วงศ์" class="w-full rounded-lg border-slate-200 border p-2.5 text-sm focus:ring-2 focus:ring-clinic-500">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">เวลาเข้าเวรปฏิบัติงาน <span class="text-rose-500">*</span></label>
+                <input type="text" name="nurse_time" required placeholder="เช่น กะเช้า 08:00 - 16:30" class="w-full rounded-lg border-slate-200 border p-2.5 text-sm focus:ring-2 focus:ring-clinic-500">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">เบอร์โทรศัพท์ (ใส่หลายเบอร์ได้ คั่นด้วย ,)</label>
+                <input type="text" name="phones" placeholder="เช่น 02-555-0299, 089-111-2222" class="w-full rounded-lg border-slate-200 border p-2.5 text-sm focus:ring-2 focus:ring-clinic-500">
+            </div>
+            <div class="pt-4 border-t border-slate-100 flex justify-end space-x-3">
+                <button type="button" onclick="closeModal('addNurseModal')" class="px-4 py-2 border border-slate-300 rounded-lg text-sm text-slate-700">ยกเลิก</button>
+                <button type="submit" class="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium">บันทึกพยาบาล</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Edit Nurse Modal -->
+<div id="editNurseModal" class="fixed inset-0 z-50 hidden overflow-y-auto bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl">
+        <div class="flex justify-between items-center pb-4 border-b border-slate-100">
+            <h3 class="text-lg font-heading font-semibold text-slate-800">แก้ไขข้อมูลพยาบาล</h3>
+            <button onclick="closeModal('editNurseModal')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+        </div>
+        <form id="editNurseForm" onsubmit="handleUpdateNurse(event)" class="mt-4 space-y-4">
+            <input type="hidden" name="nurse_id" id="editNurseId">
+            <div>
+                <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">ชื่อพยาบาล <span class="text-rose-500">*</span></label>
+                <input type="text" name="nurse_name" id="editNurseName" required class="w-full rounded-lg border-slate-200 border p-2.5 text-sm focus:ring-2 focus:ring-clinic-500">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">เวลาเข้าเวร <span class="text-rose-500">*</span></label>
+                <input type="text" name="nurse_time" id="editNurseTime" required class="w-full rounded-lg border-slate-200 border p-2.5 text-sm focus:ring-2 focus:ring-clinic-500">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">เบอร์โทรศัพท์ (คั่นด้วย ,)</label>
+                <input type="text" name="phones" id="editNursePhones" class="w-full rounded-lg border-slate-200 border p-2.5 text-sm focus:ring-2 focus:ring-clinic-500">
+            </div>
+            <div class="pt-4 border-t border-slate-100 flex justify-end space-x-3">
+                <button type="button" onclick="closeModal('editNurseModal')" class="px-4 py-2 border border-slate-300 rounded-lg text-sm text-slate-700">ยกเลิก</button>
+                <button type="submit" class="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium">บันทึกการแก้ไข</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function handleCreateDoctor(event) {
+    event.preventDefault();
+    try {
+        await submitForm(event.target, '/api/doctors', 'POST');
+        showToast('เพิ่มแพทย์ใหม่เรียบร้อยแล้ว');
+        closeModal('addDoctorModal');
+        setTimeout(() => window.location.reload(), 600);
+    } catch(e) {}
+}
+
+function editDoctor(id, name, time, phones) {
+    document.getElementById('editDocId').value = id;
+    document.getElementById('editDocName').value = name;
+    document.getElementById('editDocTime').value = time;
+    document.getElementById('editDocPhones').value = phones;
+    openModal('editDoctorModal');
+}
+
+async function handleUpdateDoctor(event) {
+    event.preventDefault();
+    const id = document.getElementById('editDocId').value;
+    try {
+        await submitForm(event.target, `/api/doctors/${id}`, 'PUT');
+        showToast('อัปเดตข้อมูลแพทย์เรียบร้อยแล้ว');
+        closeModal('editDoctorModal');
+        setTimeout(() => window.location.reload(), 600);
+    } catch(e) {}
+}
+
+async function handleCreateNurse(event) {
+    event.preventDefault();
+    try {
+        await submitForm(event.target, '/api/nurses', 'POST');
+        showToast('เพิ่มพยาบาลใหม่เรียบร้อยแล้ว');
+        closeModal('addNurseModal');
+        setTimeout(() => window.location.reload(), 600);
+    } catch(e) {}
+}
+
+function editNurse(id, name, time, phones) {
+    document.getElementById('editNurseId').value = id;
+    document.getElementById('editNurseName').value = name;
+    document.getElementById('editNurseTime').value = time;
+    document.getElementById('editNursePhones').value = phones;
+    openModal('editNurseModal');
+}
+
+async function handleUpdateNurse(event) {
+    event.preventDefault();
+    const id = document.getElementById('editNurseId').value;
+    try {
+        await submitForm(event.target, `/api/nurses/${id}`, 'PUT');
+        showToast('อัปเดตข้อมูลพยาบาลเรียบร้อยแล้ว');
+        closeModal('editNurseModal');
+        setTimeout(() => window.location.reload(), 600);
+    } catch(e) {}
+}
+</script>
+{% endblock %}

@@ -1,0 +1,367 @@
+{% extends "base.html" %}
+
+{% block title %}ทะเบียนคนไข้ (Patient Records){% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <!-- Header -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-heading font-bold text-slate-800 flex items-center">
+                <i class="fa-solid fa-hospital-user text-clinic-600 mr-2.5"></i> ทะเบียนคนไข้ (Patients Directory)
+            </h1>
+            <p class="text-sm text-slate-500 mt-1">
+                จัดการข้อมูลเวชระเบียนคนไข้ เบอร์โทรศัพท์ติดต่อ (Multi-valued Attribute) และตรวจสอบประวัติการตรวจ
+            </p>
+        </div>
+        <button onclick="openModal('addPatientModal')" class="inline-flex items-center px-4 py-2.5 bg-clinic-600 hover:bg-clinic-700 text-white rounded-xl text-sm font-medium shadow-sm transition-all">
+            <i class="fa-solid fa-user-plus mr-2"></i> ลงทะเบียนคนไข้ใหม่
+        </button>
+    </div>
+
+    <!-- Search Bar -->
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <form method="GET" action="/patients" class="flex flex-col sm:flex-row gap-3">
+            <div class="relative flex-1">
+                <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                </div>
+                <input type="text" name="q" value="{{ search_query }}" placeholder="ค้นหาด้วย ชื่อคนไข้, เบอร์โทรศัพท์, หรือที่อยู่..." class="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-clinic-500 focus:outline-none">
+            </div>
+            <button type="submit" class="px-5 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-sm font-medium transition-colors">
+                ค้นหา
+            </button>
+            {% if search_query %}
+            <a href="/patients" class="px-4 py-2 border border-slate-300 hover:bg-slate-50 text-slate-600 rounded-xl text-sm flex items-center justify-center">
+                ล้างคำค้น
+            </a>
+            {% endif %}
+        </form>
+    </div>
+
+    <!-- Patients Table -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+            <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                พบผู้ป่วยทั้งหมด {{ patients|length }} ราย
+            </span>
+            <span class="text-xs text-slate-400">
+                รองรับการบันทึกหมายเลขโทรศัพท์ได้มากกว่า 1 เบอร์ต่อคน
+            </span>
+        </div>
+
+        <div class="overflow-x-auto custom-scrollbar">
+            <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                    <tr class="bg-slate-50/80 text-slate-500 font-semibold text-xs border-b border-slate-200">
+                        <th class="py-3 px-4">HN</th>
+                        <th class="py-3 px-4">ชื่อ - นามสกุล</th>
+                        <th class="py-3 px-4">วันเกิด (อายุ)</th>
+                        <th class="py-3 px-4">เบอร์โทรศัพท์ (PatientPhone)</th>
+                        <th class="py-3 px-4">ที่อยู่</th>
+                        <th class="py-3 px-4 text-center">ประวัติรับบริการ</th>
+                        <th class="py-3 px-4 text-center">จัดการ</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% if patients %}
+                        {% for p in patients %}
+                        <tr class="hover:bg-slate-50/80 transition-colors">
+                            <td class="py-3.5 px-4 font-mono text-xs font-semibold text-clinic-700">
+                                HN-{{ "%04d"|format(p.Patient_id) }}
+                            </td>
+                            <td class="py-3.5 px-4 font-medium text-slate-800">
+                                {{ p.Patient_name }}
+                            </td>
+                            <td class="py-3.5 px-4 text-slate-600 text-xs">
+                                <div>{{ p.Patient_BirthDate }}</div>
+                                <div class="text-[11px] text-slate-400">อายุ {{ p.age }} ปี</div>
+                            </td>
+                            <td class="py-3.5 px-4">
+                                <div class="flex flex-wrap gap-1">
+                                    {% if p.phones %}
+                                        {% for ph in p.phones.split(',') %}
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-mono bg-slate-100 text-slate-700 border border-slate-200">
+                                            <i class="fa-solid fa-phone text-[9px] mr-1 text-slate-400"></i> {{ ph.strip() }}
+                                        </span>
+                                        {% endfor %}
+                                    {% else %}
+                                        <span class="text-xs text-slate-300">- ไม่มี -</span>
+                                    {% endif %}
+                                </div>
+                            </td>
+                            <td class="py-3.5 px-4 text-xs text-slate-500 max-w-xs truncate" title="{{ p.Patient_address }}">
+                                {{ p.Patient_address }}
+                            </td>
+                            <td class="py-3.5 px-4 text-center">
+                                <div class="inline-flex items-center space-x-1.5 text-xs">
+                                    <span class="px-2 py-0.5 rounded bg-blue-50 text-blue-700" title="จำนวนครั้งที่นัดหมาย">
+                                        <i class="fa-regular fa-calendar mr-1"></i>{{ p.app_count }} นัด
+                                    </span>
+                                    <span class="px-2 py-0.5 rounded bg-teal-50 text-teal-700" title="จำนวนครั้งที่รับการรักษา">
+                                        <i class="fa-solid fa-notes-medical mr-1"></i>{{ p.treat_count }} ตรวจ
+                                    </span>
+                                </div>
+                            </td>
+                            <td class="py-3.5 px-4 text-center">
+                                <div class="flex items-center justify-center space-x-1">
+                                    <button onclick="viewPatientHistory({{ p.Patient_id }}, '{{ p.Patient_name }}')" title="ดูประวัติการรักษา" class="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors">
+                                        <i class="fa-solid fa-clock-rotate-left"></i>
+                                    </button>
+                                    <button onclick="editPatient({{ p.Patient_id }}, '{{ p.Patient_name }}', '{{ p.Patient_BirthDate }}', '{{ p.Patient_address|replace('\'', '\\\'') }}', '{{ p.phones or '' }}')" title="แก้ไขข้อมูล" class="p-1.5 text-slate-500 hover:text-clinic-600 hover:bg-slate-100 rounded-lg transition-colors">
+                                        <i class="fa-regular fa-pen-to-square"></i>
+                                    </button>
+                                    <button onclick="deleteEntity('/api/patients', {{ p.Patient_id }}, 'ข้อมูลคนไข้')" title="ลบคนไข้" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors">
+                                        <i class="fa-regular fa-trash-can"></i>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="7" class="py-12 text-center text-slate-400">
+                                <i class="fa-solid fa-users-slash text-4xl mb-3 block text-slate-300"></i>
+                                ไม่พบข้อมูลคนไข้ตามคำค้นหา
+                            </td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Add Patient Modal -->
+<div id="addPatientModal" class="fixed inset-0 z-50 hidden overflow-y-auto bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl">
+        <div class="flex justify-between items-center pb-4 border-b border-slate-100">
+            <h3 class="text-lg font-heading font-semibold text-slate-800 flex items-center">
+                <i class="fa-solid fa-user-plus text-clinic-600 mr-2"></i> ลงทะเบียนคนไข้ใหม่ (New Patient)
+            </h3>
+            <button onclick="closeModal('addPatientModal')" class="text-slate-400 hover:text-slate-600">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+
+        <form id="addPatientForm" onsubmit="handleCreatePatient(event)" class="mt-4 space-y-4">
+            <div>
+                <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">ชื่อ - นามสกุล <span class="text-rose-500">*</span></label>
+                <input type="text" name="patient_name" required placeholder="เช่น นายสมใจ มีสุข" class="w-full rounded-lg border-slate-200 border p-2.5 text-sm focus:ring-2 focus:ring-clinic-500 focus:outline-none">
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">วัน/เดือน/ปีเกิด <span class="text-rose-500">*</span></label>
+                <input type="date" name="patient_birthdate" required class="w-full rounded-lg border-slate-200 border p-2.5 text-sm focus:ring-2 focus:ring-clinic-500 focus:outline-none">
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">ที่อยู่ปัจจุบัน <span class="text-rose-500">*</span></label>
+                <textarea name="patient_address" rows="2" required placeholder="ที่อยู่สำหรับติดต่อ..." class="w-full rounded-lg border-slate-200 border p-2.5 text-sm focus:ring-2 focus:ring-clinic-500 focus:outline-none"></textarea>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">เบอร์โทรหลัก <span class="text-rose-500">*</span></label>
+                    <input type="text" name="phone1" required placeholder="08x-xxx-xxxx" class="w-full rounded-lg border-slate-200 border p-2 text-sm focus:ring-2 focus:ring-clinic-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">เบอร์โทรสำรอง/ญาติ</label>
+                    <input type="text" name="phone2" placeholder="02-xxx-xxxx (ถ้ามี)" class="w-full rounded-lg border-slate-200 border p-2 text-sm focus:ring-2 focus:ring-clinic-500">
+                </div>
+            </div>
+
+            <div class="pt-4 border-t border-slate-100 flex justify-end space-x-3">
+                <button type="button" onclick="closeModal('addPatientModal')" class="px-4 py-2 border border-slate-300 rounded-lg text-sm text-slate-700 hover:bg-slate-50">
+                    ยกเลิก
+                </button>
+                <button type="submit" class="px-5 py-2 bg-clinic-600 hover:bg-clinic-700 text-white rounded-lg text-sm font-medium shadow-sm transition-all">
+                    บันทึกข้อมูลคนไข้
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Edit Patient Modal -->
+<div id="editPatientModal" class="fixed inset-0 z-50 hidden overflow-y-auto bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl">
+        <div class="flex justify-between items-center pb-4 border-b border-slate-100">
+            <h3 class="text-lg font-heading font-semibold text-slate-800 flex items-center">
+                <i class="fa-solid fa-user-pen text-clinic-600 mr-2"></i> แก้ไขข้อมูลคนไข้ #<span id="editPatientIdDisplay"></span>
+            </h3>
+            <button onclick="closeModal('editPatientModal')" class="text-slate-400 hover:text-slate-600">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+
+        <form id="editPatientForm" onsubmit="handleUpdatePatient(event)" class="mt-4 space-y-4">
+            <input type="hidden" name="patient_id" id="editPatientId">
+
+            <div>
+                <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">ชื่อ - นามสกุล <span class="text-rose-500">*</span></label>
+                <input type="text" name="patient_name" id="editPatientName" required class="w-full rounded-lg border-slate-200 border p-2.5 text-sm focus:ring-2 focus:ring-clinic-500 focus:outline-none">
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">วัน/เดือน/ปีเกิด <span class="text-rose-500">*</span></label>
+                <input type="date" name="patient_birthdate" id="editPatientBirthDate" required class="w-full rounded-lg border-slate-200 border p-2.5 text-sm focus:ring-2 focus:ring-clinic-500 focus:outline-none">
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">ที่อยู่ปัจจุบัน <span class="text-rose-500">*</span></label>
+                <textarea name="patient_address" id="editPatientAddress" rows="2" required class="w-full rounded-lg border-slate-200 border p-2.5 text-sm focus:ring-2 focus:ring-clinic-500 focus:outline-none"></textarea>
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">เบอร์โทรศัพท์ (คั่นด้วยเครื่องหมายจุลภาค , ถ้ามีหลายเบอร์)</label>
+                <input type="text" name="phones" id="editPatientPhones" placeholder="เช่น 081-234-5678, 089-999-0000" class="w-full rounded-lg border-slate-200 border p-2.5 text-sm focus:ring-2 focus:ring-clinic-500">
+            </div>
+
+            <div class="pt-4 border-t border-slate-100 flex justify-end space-x-3">
+                <button type="button" onclick="closeModal('editPatientModal')" class="px-4 py-2 border border-slate-300 rounded-lg text-sm text-slate-700 hover:bg-slate-50">
+                    ยกเลิก
+                </button>
+                <button type="submit" class="px-5 py-2 bg-clinic-600 hover:bg-clinic-700 text-white rounded-lg text-sm font-medium shadow-sm transition-all">
+                    บันทึกการแก้ไข
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Patient History Modal -->
+<div id="patientHistoryModal" class="fixed inset-0 z-50 hidden overflow-y-auto bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl">
+        <div class="flex justify-between items-center pb-4 border-b border-slate-100">
+            <h3 class="text-lg font-heading font-semibold text-slate-800 flex items-center">
+                <i class="fa-solid fa-notes-medical text-clinic-600 mr-2"></i> ประวัติการรักษาและนัดหมาย: <span id="historyPatientName" class="ml-1 text-clinic-700"></span>
+            </h3>
+            <button onclick="closeModal('patientHistoryModal')" class="text-slate-400 hover:text-slate-600">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+
+        <div id="historyContent" class="mt-4 space-y-4 max-h-96 overflow-y-auto custom-scrollbar">
+            <!-- Dynamically populated via JS -->
+            <p class="text-center text-slate-400 py-6">กำลังโหลดข้อมูล...</p>
+        </div>
+
+        <div class="pt-4 border-t border-slate-100 flex justify-end">
+            <button type="button" onclick="closeModal('patientHistoryModal')" class="px-4 py-2 bg-slate-800 text-white rounded-lg text-sm">
+                ปิดหน้าต่าง
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Open add patient modal if url contains ?action=new
+if (window.location.search.includes('action=new')) {
+    openModal('addPatientModal');
+}
+
+async function handleCreatePatient(event) {
+    event.preventDefault();
+    const form = event.target;
+    try {
+        await submitForm(form, '/api/patients', 'POST');
+        showToast('ลงทะเบียนคนไข้ใหม่เรียบร้อยแล้ว');
+        closeModal('addPatientModal');
+        form.reset();
+        setTimeout(() => window.location.href = '/patients', 600);
+    } catch (e) {
+        console.error(e);
+    }
+}
+
+function editPatient(id, name, birthdate, address, phones) {
+    document.getElementById('editPatientId').value = id;
+    document.getElementById('editPatientIdDisplay').innerText = id;
+    document.getElementById('editPatientName').value = name;
+    document.getElementById('editPatientBirthDate').value = birthdate;
+    document.getElementById('editPatientAddress').value = address;
+    document.getElementById('editPatientPhones').value = phones;
+    openModal('editPatientModal');
+}
+
+async function handleUpdatePatient(event) {
+    event.preventDefault();
+    const form = event.target;
+    const id = document.getElementById('editPatientId').value;
+    try {
+        await submitForm(form, `/api/patients/${id}`, 'PUT');
+        showToast('อัปเดตข้อมูลคนไข้เรียบร้อยแล้ว');
+        closeModal('editPatientModal');
+        setTimeout(() => window.location.reload(), 600);
+    } catch (e) {
+        console.error(e);
+    }
+}
+
+async function viewPatientHistory(patientId, patientName) {
+    document.getElementById('historyPatientName').innerText = patientName;
+    openModal('patientHistoryModal');
+    const container = document.getElementById('historyContent');
+    container.innerHTML = '<p class="text-center text-slate-400 py-6">กำลังโหลดข้อมูลประวัติการรักษา...</p>';
+
+    try {
+        const res = await fetch(`/api/patients/${patientId}/history`);
+        const data = await res.json();
+        
+        if (!res.ok) throw new Error(data.detail || 'เกิดข้อผิดพลาด');
+
+        let html = '';
+        
+        // Treatments Section
+        html += '<h4 class="font-heading font-semibold text-sm text-slate-800 mb-2 flex items-center"><i class="fa-solid fa-stethoscope text-clinic-600 mr-1.5"></i> ประวัติการตรวจรักษาและการวินิจฉัย</h4>';
+        if (data.treatments && data.treatments.length > 0) {
+            html += '<div class="space-y-2.5 mb-6">';
+            data.treatments.forEach(t => {
+                html += `
+                <div class="p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs space-y-1">
+                    <div class="flex justify-between items-center text-slate-500">
+                        <span class="font-mono font-bold text-clinic-700">TR-${String(t.Treatment_id).padStart(4, '0')}</span>
+                        <span>แพทย์ผู้ตรวจ: <strong>${t.Doctor_name}</strong></span>
+                    </div>
+                    <div><strong class="text-slate-700">อาการ:</strong> ${t.Symptom}</div>
+                    <div><strong class="text-slate-700">ผลวินิจฉัย:</strong> <span class="text-teal-700 font-medium">${t.Diagnosis}</span></div>
+                </div>`;
+            });
+            html += '</div>';
+        } else {
+            html += '<p class="text-xs text-slate-400 mb-6 bg-slate-50 p-3 rounded-xl">ยังไม่มีบันทึกผลการรักษา (อาจมาเพียงเพื่อปรึกษาหรือยังไม่เคยตรวจ)</p>';
+        }
+
+        // Appointments Section
+        html += '<h4 class="font-heading font-semibold text-sm text-slate-800 mb-2 flex items-center"><i class="fa-regular fa-calendar-check text-clinic-600 mr-1.5"></i> ประวัติการนัดหมายทั้งหมด</h4>';
+        if (data.appointments && data.appointments.length > 0) {
+            html += '<div class="space-y-2">';
+            data.appointments.forEach(a => {
+                html += `
+                <div class="p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs flex justify-between items-center">
+                    <div>
+                        <span class="font-medium text-slate-800">${a.Appointment_Date} เวลา ${a.Appointment_time.substring(0, 5)} น.</span>
+                        <div class="text-[11px] text-slate-500">แพทย์: ${a.Doctor_name} (${a.Duration} นาที)</div>
+                    </div>
+                    <span class="px-2 py-0.5 rounded-full text-[11px] font-medium ${
+                        a.Status === 'Completed' ? 'badge-completed' :
+                        a.Status === 'Scheduled' ? 'badge-scheduled' :
+                        a.Status === 'In-Progress' ? 'badge-in-progress' : 'badge-cancelled'
+                    }">${a.Status}</span>
+                </div>`;
+            });
+            html += '</div>';
+        } else {
+            html += '<p class="text-xs text-slate-400 bg-slate-50 p-3 rounded-xl">ไม่มีประวัติการนัดหมาย</p>';
+        }
+
+        container.innerHTML = html;
+    } catch (e) {
+        container.innerHTML = `<p class="text-center text-rose-500 py-4">${e.message}</p>`;
+    }
+}
+</script>
+{% endblock %}
