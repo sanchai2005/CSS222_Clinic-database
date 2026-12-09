@@ -26,7 +26,7 @@
 
     <!-- Filter & Search Bar -->
     <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-        <form method="GET" action="/appointments" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-4">
+        <form method="GET" action="/appointments" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
             <div>
                 <label class="block text-xs font-semibold uppercase text-slate-400 mb-1">วันที่นัดหมาย</label>
                 <input type="date" name="date" value="{{ selected_date }}" class="w-full rounded-lg border-slate-200 border p-2 text-sm focus:ring-2 focus:ring-clinic-500 focus:outline-none">
@@ -45,7 +45,7 @@
 
             <div>
                 <label class="block text-xs font-semibold uppercase text-slate-400 mb-1">แพทย์ผู้ตรวจ</label>
-                <select name="doctor_id" class="w-full rounded-lg border-slate-200 border p-2 text-sm focus:ring-2 focus:ring-clinic-500 focus:outline-none">
+                <select name="doctor_id" data-searchable-select data-search-placeholder="พิมพ์ชื่อแพทย์..." class="w-full rounded-lg border-slate-200 border p-2 text-sm focus:ring-2 focus:ring-clinic-500 focus:outline-none">
                     <option value="">-- แพทย์ทุกคน --</option>
                     {% for doc in global_doctors %}
                     <option value="{{ doc.Doctor_id }}" {% if selected_doctor == doc.Doctor_id|string %}selected{% endif %}>{{ doc.Doctor_name }}</option>
@@ -60,6 +60,13 @@
                     <option value="walkin" {% if selected_channel == 'walkin' %}selected{% endif %}>Walk-in (พยาบาลทำนัด)</option>
                     <option value="online" {% if selected_channel == 'online' %}selected{% endif %}>จองออนไลน์ (Online)</option>
                 </select>
+            </div>
+
+            <div class="relative">
+                <label class="block text-xs font-semibold uppercase text-slate-400 mb-1">ค้นหาชื่อคนไข้ / HN</label>
+                <input type="search" id="appointmentPatientSearch" name="patient_q" value="{{ patient_query }}" oninput="searchAppointmentPatients(this.value)" onkeydown="handleAppointmentPatientSearchKeydown(event)" onblur="hideAppointmentPatientSuggestions()" autocomplete="off" placeholder="พิมพ์ชื่อ เบอร์โทร หรือ HN คนไข้..." class="w-full rounded-lg border-slate-200 border p-2 text-sm focus:ring-2 focus:ring-clinic-500 focus:outline-none">
+                <input type="hidden" id="appointmentPatientId" {% if selected_patient_id %}name="patient_id"{% endif %} value="{{ selected_patient_id or '' }}">
+                <div id="appointmentPatientSuggestions" role="listbox" class="hidden absolute z-20 mt-1 max-h-56 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg"></div>
             </div>
 
             <div class="flex items-end space-x-2">
@@ -203,9 +210,9 @@
 
             <div>
                 <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">คนไข้ <span class="text-rose-500">*</span></label>
-                <select name="patient_id" id="editAppPatient" required class="w-full rounded-lg border-slate-200 border p-2.5 text-sm focus:ring-2 focus:ring-clinic-500 focus:outline-none">
+                <select name="patient_id" id="editAppPatient" data-searchable-select data-search-placeholder="พิมพ์ชื่อ เบอร์โทร หรือ HN คนไข้..." required class="w-full rounded-lg border-slate-200 border p-2.5 text-sm focus:ring-2 focus:ring-clinic-500 focus:outline-none">
                     {% for p in global_patients %}
-                    <option value="{{ p.Patient_id }}">{{ p.Patient_id }} - {{ p.Patient_name }}</option>
+                    <option value="{{ p.Patient_id }}" data-search-text="{{ p.Patient_phones or p.Patient_phone or '' }}">{{ p.Patient_id }} - {{ p.Patient_name }}</option>
                     {% endfor %}
                 </select>
             </div>
@@ -213,7 +220,7 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                     <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">แพทย์ <span class="text-rose-500">*</span></label>
-                    <select name="doctor_id" id="editAppDoctor" required class="w-full rounded-lg border-slate-200 border p-2.5 text-sm focus:ring-2 focus:ring-clinic-500 focus:outline-none">
+                    <select name="doctor_id" id="editAppDoctor" data-searchable-select data-search-placeholder="พิมพ์ชื่อแพทย์..." required class="w-full rounded-lg border-slate-200 border p-2.5 text-sm focus:ring-2 focus:ring-clinic-500 focus:outline-none">
                         {% for d in global_doctors %}
                         <option value="{{ d.Doctor_id }}">{{ d.Doctor_name }}</option>
                         {% endfor %}
@@ -221,7 +228,7 @@
                 </div>
                 <div>
                     <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">พยาบาลผู้รับเรื่อง</label>
-                    <select name="nurse_id" id="editAppNurse" class="w-full rounded-lg border-slate-200 border p-2.5 text-sm focus:ring-2 focus:ring-clinic-500 focus:outline-none">
+                    <select name="nurse_id" id="editAppNurse" data-searchable-select data-search-placeholder="พิมพ์ชื่อพยาบาล..." class="w-full rounded-lg border-slate-200 border p-2.5 text-sm focus:ring-2 focus:ring-clinic-500 focus:outline-none">
                         <option value="">-- ไม่ระบุ / ออนไลน์ --</option>
                         {% for n in global_nurses %}
                         <option value="{{ n.Nurse_id }}">{{ n.Nurse_name }}</option>

@@ -34,6 +34,7 @@ CREATE TABLE Patient (
 CREATE TABLE PatientPhone (
     Patient_phone VARCHAR(25) NOT NULL,
     Patient_id INT NOT NULL,
+    Is_primary TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1 for the patient primary number, 0 for other contact numbers',
     PRIMARY KEY (Patient_phone, Patient_id),
     CONSTRAINT fk_pp_patient FOREIGN KEY (Patient_id) 
         REFERENCES Patient(Patient_id) ON DELETE CASCADE ON UPDATE CASCADE
@@ -51,6 +52,7 @@ CREATE TABLE Doctor (
 CREATE TABLE DoctorPhone (
     Doctor_phone VARCHAR(25) NOT NULL,
     Doctor_id INT NOT NULL,
+    Is_primary TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1 for the primary contact number',
     PRIMARY KEY (Doctor_phone, Doctor_id),
     CONSTRAINT fk_dp_doctor FOREIGN KEY (Doctor_id) 
         REFERENCES Doctor(Doctor_id) ON DELETE CASCADE ON UPDATE CASCADE
@@ -68,6 +70,7 @@ CREATE TABLE Nurse (
 CREATE TABLE NursePhone (
     Nurse_phone VARCHAR(25) NOT NULL,
     Nurse_id INT NOT NULL,
+    Is_primary TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1 for the primary contact number',
     PRIMARY KEY (Nurse_phone, Nurse_id),
     CONSTRAINT fk_np_nurse FOREIGN KEY (Nurse_id) 
         REFERENCES Nurse(Nurse_id) ON DELETE CASCADE ON UPDATE CASCADE

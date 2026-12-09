@@ -26,7 +26,8 @@
                 <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                     <i class="fa-solid fa-magnifying-glass"></i>
                 </div>
-                <input type="text" name="q" value="{{ search_query }}" placeholder="ค้นหาด้วย การวินิจฉัยโรค (Diagnosis), อาการ (Symptom), หรือชื่อคนไข้..." class="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-clinic-500 focus:outline-none">
+                <input type="text" id="treatmentSearch" name="q" value="{{ search_query }}" oninput="showPatientSearchSuggestions(this.value, 'treatmentSearch', 'treatmentPatientSuggestions', true)" onkeydown="handlePatientSearchSuggestionKeydown(event, 'treatmentPatientSuggestions')" onblur="hidePatientSearchSuggestions('treatmentPatientSuggestions')" autocomplete="off" aria-haspopup="listbox" aria-expanded="false" placeholder="ค้นหาการวินิจฉัย อาการ หรือชื่อ/เบอร์/HN คนไข้..." class="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-clinic-500 focus:outline-none">
+                <div id="treatmentPatientSuggestions" role="listbox" class="hidden absolute left-0 top-full z-30 mt-1 max-h-56 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg"></div>
             </div>
             <div class="flex space-x-2">
                 <button type="submit" class="flex-1 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-sm font-medium transition-colors">
@@ -137,7 +138,7 @@
         <form id="addTreatmentForm" onsubmit="handleCreateTreatment(event)" class="mt-4 space-y-4">
             <div>
                 <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">เชื่อมโยงกับคิวนัดหมาย (ถ้ามี)</label>
-                <select name="appointment_id" id="trAppointmentSelect" onchange="onAppointmentSelected(this.value)" class="w-full rounded-lg border-slate-200 border p-2.5 text-sm focus:ring-2 focus:ring-clinic-500 focus:outline-none">
+                <select name="appointment_id" id="trAppointmentSelect" data-searchable-select data-search-placeholder="พิมพ์ชื่อคนไข้ แพทย์ หรือเลขคิว..." onchange="onAppointmentSelected(this.value)" class="w-full rounded-lg border-slate-200 border p-2.5 text-sm focus:ring-2 focus:ring-clinic-500 focus:outline-none">
                     <option value="">-- ไม่เชื่อมโยง / เป็นการตรวจรักษาทันที --</option>
                     {% for a in pending_appointments %}
                     <option value="{{ a.Appointment_id }}" data-patient="{{ a.Patient_id }}" data-doctor="{{ a.Doctor_id }}">
@@ -151,16 +152,16 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                     <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">คนไข้ <span class="text-rose-500">*</span></label>
-                    <select name="patient_id" id="trPatientSelect" required class="w-full rounded-lg border-slate-200 border p-2.5 text-sm focus:ring-2 focus:ring-clinic-500 focus:outline-none">
+                    <select name="patient_id" id="trPatientSelect" data-searchable-select data-search-placeholder="พิมพ์ชื่อ เบอร์โทร หรือ HN คนไข้..." required class="w-full rounded-lg border-slate-200 border p-2.5 text-sm focus:ring-2 focus:ring-clinic-500 focus:outline-none">
                         <option value="">-- เลือกคนไข้ --</option>
                         {% for p in global_patients %}
-                        <option value="{{ p.Patient_id }}">{{ p.Patient_id }} - {{ p.Patient_name }}</option>
+                        <option value="{{ p.Patient_id }}" data-search-text="{{ p.Patient_phones or p.Patient_phone or '' }}">{{ p.Patient_id }} - {{ p.Patient_name }}</option>
                         {% endfor %}
                     </select>
                 </div>
                 <div>
                     <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">แพทย์ผู้ตรวจ <span class="text-rose-500">*</span></label>
-                    <select name="doctor_id" id="trDoctorSelect" required class="w-full rounded-lg border-slate-200 border p-2.5 text-sm focus:ring-2 focus:ring-clinic-500 focus:outline-none">
+                    <select name="doctor_id" id="trDoctorSelect" data-searchable-select data-search-placeholder="พิมพ์ชื่อแพทย์..." required class="w-full rounded-lg border-slate-200 border p-2.5 text-sm focus:ring-2 focus:ring-clinic-500 focus:outline-none">
                         <option value="">-- เลือกแพทย์ --</option>
                         {% for d in global_doctors %}
                         <option value="{{ d.Doctor_id }}">{{ d.Doctor_name }}</option>
@@ -237,8 +238,16 @@ function onAppointmentSelected(appId) {
     const option = select.options[select.selectedIndex];
     const patientId = option.getAttribute('data-patient');
     const doctorId = option.getAttribute('data-doctor');
-    if (patientId) document.getElementById('trPatientSelect').value = patientId;
-    if (doctorId) document.getElementById('trDoctorSelect').value = doctorId;
+    if (patientId) {
+        const patientSelect = document.getElementById('trPatientSelect');
+        patientSelect.value = patientId;
+        clearSelectSearch(patientSelect);
+    }
+    if (doctorId) {
+        const doctorSelect = document.getElementById('trDoctorSelect');
+        doctorSelect.value = doctorId;
+        clearSelectSearch(doctorSelect);
+    }
 }
 
 // Auto open modal if query params specify action=record

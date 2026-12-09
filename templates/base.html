@@ -94,7 +94,7 @@
                     <!-- Active Nurse Counter Selector -->
                     <div class="hidden xl:flex items-center bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-xs" title="พยาบาลผู้ปฏิบัติงานหน้าเคาน์เตอร์ขณะนี้">
                         <i class="fa-solid fa-user-nurse text-clinic-600 mr-1.5"></i>
-                        <select id="headerActiveNurseSelect" onchange="setActiveNurseId(this.value)" class="bg-transparent text-slate-700 font-medium focus:outline-none cursor-pointer max-w-[175px]">
+                        <select id="headerActiveNurseSelect" data-searchable-select data-search-compact="true" data-search-placeholder="ค้นหาพยาบาล..." onchange="setActiveNurseId(this.value)" class="bg-transparent text-slate-700 font-medium focus:outline-none cursor-pointer max-w-[175px]">
                             <option value="">-- เลือกพยาบาลเข้าเวร --</option>
                             {% for n in global_nurses %}
                             <option value="{{ n.Nurse_id }}" data-onduty="{{ 'true' if n.on_duty else 'false' }}">
@@ -167,18 +167,17 @@
             <form id="quickAppForm" onsubmit="handleCreateAppointment(event, 'quickAppModal')" class="mt-4 space-y-4">
                 <div>
                     <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">เลือกคนไข้ <span class="text-rose-500">*</span></label>
-                    <select name="patient_id" required class="w-full rounded-lg border-slate-200 bg-slate-50 border p-2.5 text-sm focus:bg-white focus:ring-2 focus:ring-clinic-500 focus:outline-none">
-                        <option value="">-- กรุณาเลือกคนไข้ --</option>
-                        {% for p in global_patients %}
-                        <option value="{{ p.Patient_id }}">{{ p.Patient_id }} - {{ p.Patient_name }} (โทร {{ p.Patient_phone or 'ไม่มี' }})</option>
-                        {% endfor %}
-                    </select>
+                    <div class="relative">
+                        <input type="text" id="walkinPatientSearch" oninput="searchWalkinPatients(this.value)" autocomplete="off" placeholder="พิมพ์ชื่อ เบอร์โทร หรือ HN เพื่อค้นหา..." class="w-full rounded-lg border-slate-200 bg-slate-50 border p-2.5 text-sm focus:bg-white focus:ring-2 focus:ring-clinic-500 focus:outline-none">
+                        <input type="hidden" name="patient_id" id="walkinPatientId">
+                        <div id="walkinPatientResults" class="hidden absolute z-10 mt-1 max-h-48 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg"></div>
+                    </div>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                         <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">เลือกแพทย์ <span class="text-rose-500">*</span></label>
-                        <select name="doctor_id" id="walkinDoctorSelect" onchange="loadWalkinAvailabilityPreview()" required class="w-full rounded-lg border-slate-200 bg-slate-50 border p-2.5 text-sm focus:bg-white focus:ring-2 focus:ring-clinic-500 focus:outline-none">
+                        <select name="doctor_id" id="walkinDoctorSelect" data-searchable-select data-search-placeholder="พิมพ์ชื่อแพทย์..." onchange="loadWalkinAvailabilityPreview()" required class="w-full rounded-lg border-slate-200 bg-slate-50 border p-2.5 text-sm focus:bg-white focus:ring-2 focus:ring-clinic-500 focus:outline-none">
                             <option value="">-- เลือกแพทย์ --</option>
                             {% for d in global_doctors %}
                             <option value="{{ d.Doctor_id }}">{{ d.Doctor_name }} ({{ d.Doctor_time }})</option>
@@ -187,7 +186,7 @@
                     </div>
                     <div>
                         <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">พยาบาลผู้ทำนัด (เข้าเวร) <span class="text-rose-500">*</span></label>
-                        <select name="nurse_id" id="walkinNurseSelect" onchange="syncWalkinNurseSelect()" required class="w-full rounded-lg border-slate-200 bg-slate-50 border p-2.5 text-sm focus:bg-white focus:ring-2 focus:ring-clinic-500 focus:outline-none">
+                        <select name="nurse_id" id="walkinNurseSelect" data-searchable-select data-search-placeholder="พิมพ์ชื่อพยาบาล..." onchange="syncWalkinNurseSelect()" required class="w-full rounded-lg border-slate-200 bg-slate-50 border p-2.5 text-sm focus:bg-white focus:ring-2 focus:ring-clinic-500 focus:outline-none">
                             <option value="">-- เลือกพยาบาลผู้รับเรื่อง --</option>
                             {% for n in global_nurses %}
                             <option value="{{ n.Nurse_id }}" data-onduty="{{ 'true' if n.on_duty else 'false' }}">
@@ -289,8 +288,10 @@
         </div>
     </div>
 
+    <script type="application/json" id="walkinPatientData">{{ global_patients|tojson }}</script>
+
     <!-- Scripts -->
-    <script src="/static/js/app.js"></script>
+    <script src="/static/js/app.js?v=20261209"></script>
     {% block scripts %}{% endblock %}
 </body>
 </html>

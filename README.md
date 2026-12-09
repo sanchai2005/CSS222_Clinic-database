@@ -23,11 +23,11 @@
 
 ```text
 1. Patient(Patient_id, Patient_name, Patient_BirthDate, Patient_address)
-2. PatientPhone(Patient_phone, Patient_id)
+2. PatientPhone(Patient_phone, Patient_id, Is_primary)
 3. Doctor(Doctor_id, Doctor_name, Doctor_time)
-4. DoctorPhone(Doctor_phone, Doctor_id)
+4. DoctorPhone(Doctor_phone, Doctor_id, Is_primary)
 5. Nurse(Nurse_id, Nurse_name, Nurse_time)
-6. NursePhone(Nurse_phone, Nurse_id)
+6. NursePhone(Nurse_phone, Nurse_id, Is_primary)
 7. Appointment(Appointment_id, Patient_id, Doctor_id, Nurse_id, Appointment_Date, Appointment_time, Status, Duration)
 8. Treatment(Treatment_id, Diagnosis, Symptom, Doctor_id, Patient_id, Appointment_id)
 ```
@@ -68,6 +68,10 @@
    เปิดการทำงานของ Foreign Key ด้วย `PRAGMA foreign_keys = ON;` พร้อมสร้างตารางและ Indexes
 2. **`database/schema_mysql.sql` (สำหรับ MySQL / MariaDB / phpMyAdmin):**  
    ใช้ `ENGINE=InnoDB`, `utf8mb4_unicode_ci`, และกำหนด Constraints ครบถ้วน
+
+   หากมีฐานข้อมูลเดิม ให้รัน `database/migrate_patient_phone_primary.sql` และ `database/migrate_staff_phone_primary.sql` ก่อนอัปเดตแอป จากนั้นรัน `database/backfill_first_phone_primary.sql` เพื่อกำหนดเบอร์แรกที่แสดงเป็นเบอร์หลักให้ข้อมูลเดิม (ลำดับเดิมที่เคยกรอกไม่สามารถกู้คืนได้)
+
+   หากเบอร์หลักของข้อมูลเดิมไม่ตรงกับเบอร์แรกที่แสดง สามารถแก้ได้จากหน้าแก้ไขคนไข้หรือบุคลากร
 
 ---
 

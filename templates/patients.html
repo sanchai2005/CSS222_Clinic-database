@@ -26,7 +26,8 @@
                 <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                     <i class="fa-solid fa-magnifying-glass"></i>
                 </div>
-                <input type="text" name="q" value="{{ search_query }}" placeholder="ค้นหาด้วย ชื่อคนไข้, เบอร์โทรศัพท์, หรือที่อยู่..." class="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-clinic-500 focus:outline-none">
+                <input type="text" id="patientDirectorySearch" name="q" value="{{ search_query }}" oninput="showPatientSearchSuggestions(this.value, 'patientDirectorySearch', 'patientDirectorySuggestions')" onkeydown="handlePatientSearchSuggestionKeydown(event, 'patientDirectorySuggestions')" onblur="hidePatientSearchSuggestions('patientDirectorySuggestions')" autocomplete="off" aria-haspopup="listbox" aria-expanded="false" placeholder="ค้นหาด้วย ชื่อคนไข้, เบอร์โทรศัพท์, HN หรือที่อยู่..." class="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-clinic-500 focus:outline-none">
+                <div id="patientDirectorySuggestions" role="listbox" class="hidden absolute left-0 top-full z-30 mt-1 max-h-56 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg"></div>
             </div>
             <button type="submit" class="px-5 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-sm font-medium transition-colors">
                 ค้นหา
@@ -79,13 +80,19 @@
                             </td>
                             <td class="py-3.5 px-4">
                                 <div class="flex flex-wrap gap-1">
-                                    {% if p.phones %}
-                                        {% for ph in p.phones.split(',') %}
+                                    {% if p.primary_phone %}
                                         <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-mono bg-slate-100 text-slate-700 border border-slate-200">
-                                            <i class="fa-solid fa-phone text-[9px] mr-1 text-slate-400"></i> {{ ph.strip() }}
+                                            <i class="fa-solid fa-phone text-[9px] mr-1 text-slate-400"></i> หลัก: {{ p.primary_phone }}
+                                        </span>
+                                    {% endif %}
+                                    {% if p.other_phones %}
+                                        {% for ph in p.other_phones.split(',') %}
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-mono bg-slate-100 text-slate-700 border border-slate-200">
+                                            <i class="fa-solid fa-phone text-[9px] mr-1 text-slate-400"></i> สำรอง/ยังไม่ระบุ: {{ ph.strip() }}
                                         </span>
                                         {% endfor %}
-                                    {% else %}
+                                    {% endif %}
+                                    {% if not p.primary_phone and not p.other_phones %}
                                         <span class="text-xs text-slate-300">- ไม่มี -</span>
                                     {% endif %}
                                 </div>
@@ -108,7 +115,7 @@
                                     <button onclick="viewPatientHistory({{ p.Patient_id }}, '{{ p.Patient_name }}')" title="ดูประวัติการรักษา" class="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors">
                                         <i class="fa-solid fa-clock-rotate-left"></i>
                                     </button>
-                                    <button onclick="editPatient({{ p.Patient_id }}, '{{ p.Patient_name }}', '{{ p.Patient_BirthDate }}', '{{ p.Patient_address|replace('\'', '\\\'') }}', '{{ p.phones or '' }}')" title="แก้ไขข้อมูล" class="p-1.5 text-slate-500 hover:text-clinic-600 hover:bg-slate-100 rounded-lg transition-colors">
+                                    <button onclick="editPatient({{ p.Patient_id }}, '{{ p.Patient_name }}', '{{ p.Patient_BirthDate }}', '{{ p.Patient_address|replace('\'', '\\\'') }}', '{{ p.primary_phone or '' }}', '{{ p.other_phones or '' }}')" title="แก้ไขข้อมูล" class="p-1.5 text-slate-500 hover:text-clinic-600 hover:bg-slate-100 rounded-lg transition-colors">
                                         <i class="fa-regular fa-pen-to-square"></i>
                                     </button>
                                     <button onclick="deleteEntity('/api/patients', {{ p.Patient_id }}, 'ข้อมูลคนไข้')" title="ลบคนไข้" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors">
@@ -214,8 +221,12 @@
             </div>
 
             <div>
-                <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">เบอร์โทรศัพท์ (คั่นด้วยเครื่องหมายจุลภาค , ถ้ามีหลายเบอร์)</label>
-                <input type="text" name="phones" id="editPatientPhones" placeholder="เช่น 081-234-5678, 089-999-0000" class="w-full rounded-lg border-slate-200 border p-2.5 text-sm focus:ring-2 focus:ring-clinic-500">
+                <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">เบอร์หลักของคนไข้</label>
+                <input type="text" name="primary_phone" id="editPatientPrimaryPhone" placeholder="เบอร์โทรของคนไข้" class="w-full rounded-lg border-slate-200 border p-2.5 text-sm focus:ring-2 focus:ring-clinic-500">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">เบอร์สำรอง/ญาติ หรือเบอร์เดิมที่ยังไม่ระบุประเภท (คั่นหลายเบอร์ด้วย ,)</label>
+                <input type="text" name="secondary_phones" id="editPatientSecondaryPhones" placeholder="เช่น 089-999-0000, 02-123-4567" class="w-full rounded-lg border-slate-200 border p-2.5 text-sm focus:ring-2 focus:ring-clinic-500">
             </div>
 
             <div class="pt-4 border-t border-slate-100 flex justify-end space-x-3">
@@ -277,13 +288,14 @@ async function handleCreatePatient(event) {
     }
 }
 
-function editPatient(id, name, birthdate, address, phones) {
+function editPatient(id, name, birthdate, address, primaryPhone, otherPhones) {
     document.getElementById('editPatientId').value = id;
     document.getElementById('editPatientIdDisplay').innerText = id;
     document.getElementById('editPatientName').value = name;
     document.getElementById('editPatientBirthDate').value = birthdate;
     document.getElementById('editPatientAddress').value = address;
-    document.getElementById('editPatientPhones').value = phones;
+    document.getElementById('editPatientPrimaryPhone').value = primaryPhone;
+    document.getElementById('editPatientSecondaryPhones').value = otherPhones;
     openModal('editPatientModal');
 }
 

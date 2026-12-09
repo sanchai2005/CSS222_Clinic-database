@@ -128,7 +128,7 @@
                             ค้นหาประวัติคนไข้ด้วย ชื่อ-นามสกุล, เบอร์โทรศัพท์ หรือรหัส HN
                         </label>
                         <div class="flex space-x-2">
-                            <input type="text" id="onlinePatientSearchInput" placeholder="เช่น สมชาย, 081-xxx, หรือ 1" class="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm focus:bg-white focus:ring-2 focus:ring-clinic-500 focus:outline-none">
+                            <input type="text" id="onlinePatientSearchInput" oninput="scheduleOnlinePatientSearch()" autocomplete="off" placeholder="เช่น สมชาย, 081-xxx, หรือ 1" class="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm focus:bg-white focus:ring-2 focus:ring-clinic-500 focus:outline-none">
                             <button type="button" onclick="searchOnlinePatients()" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-sm font-medium transition-colors">
                                 <i class="fa-solid fa-search mr-1"></i> ค้นหา
                             </button>
@@ -301,7 +301,10 @@
                     <i class="fa-solid fa-clipboard-list text-clinic-600 mr-2"></i> ตรวจสอบประวัติและคิวนัดหมายของคุณ
                 </h2>
                 <form onsubmit="lookupMyAppointments(event)" class="flex flex-col sm:flex-row gap-3">
-                    <input type="text" id="lookupQueryInput" required placeholder="กรอกรหัส HN, ชื่อ-นามสกุล, หรือเบอร์โทรศัพท์..." class="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm focus:bg-white focus:ring-2 focus:ring-clinic-500 focus:outline-none">
+                    <div class="relative flex-1">
+                        <input type="text" id="lookupQueryInput" oninput="scheduleLookupPatientSearch()" onkeydown="handlePatientSearchSuggestionKeydown(event, 'lookupPatientSuggestions')" onblur="hidePatientSearchSuggestions('lookupPatientSuggestions')" autocomplete="off" aria-haspopup="listbox" aria-expanded="false" required placeholder="กรอกรหัส HN, ชื่อ-นามสกุล, หรือเบอร์โทรศัพท์..." class="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm focus:bg-white focus:ring-2 focus:ring-clinic-500 focus:outline-none">
+                        <div id="lookupPatientSuggestions" role="listbox" class="hidden absolute left-0 top-full z-30 mt-1 max-h-56 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg"></div>
+                    </div>
                     <button type="submit" class="px-6 py-2.5 bg-clinic-600 hover:bg-clinic-700 text-white rounded-xl text-sm font-medium shadow-sm transition-colors">
                         <i class="fa-solid fa-magnifying-glass mr-1.5"></i> ค้นหาคิวของฉัน
                     </button>
@@ -350,7 +353,7 @@
 
     <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col space-y-2 pointer-events-none"></div>
 
-    <script src="/static/js/app.js"></script>
+    <script src="/static/js/app.js?v=20261209"></script>
     <script>
         function switchPortalTab(tab) {
             const bookSec = document.getElementById('sectionBook');
@@ -371,6 +374,11 @@
             }
         }
 
+        let onlinePatientSearchTimeout;
+        let onlinePatientSearchRequestId = 0;
+        let lookupPatientSearchTimeout;
+        let lookupPatientSearchRequestId = 0;
+
         function setPatientMode(mode) {
             document.getElementById('patientModeInput').value = mode;
             const existPanel = document.getElementById('existingPatientPanel');
@@ -384,6 +392,9 @@
                 existBtn.className = 'px-3 py-1.5 rounded-md bg-white text-clinic-700 shadow-sm font-semibold transition-all';
                 newBtn.className = 'px-3 py-1.5 rounded-md text-slate-600 hover:text-slate-900 transition-all';
             } else {
+                clearTimeout(onlinePatientSearchTimeout);
+                onlinePatientSearchRequestId++;
+                document.getElementById('patientSearchResults').classList.add('hidden');
                 existPanel.classList.add('hidden');
                 newPanel.classList.remove('hidden');
                 newBtn.className = 'px-3 py-1.5 rounded-md bg-white text-clinic-700 shadow-sm font-semibold transition-all';
@@ -391,17 +402,42 @@
             }
         }
 
+        function scheduleOnlinePatientSearch() {
+            clearTimeout(onlinePatientSearchTimeout);
+            onlinePatientSearchRequestId++;
+
+            const query = document.getElementById('onlinePatientSearchInput').value.trim();
+            const container = document.getElementById('patientSearchResults');
+            document.getElementById('selectedPatientId').value = '';
+            document.getElementById('selectedPatientBadge').classList.add('hidden');
+
+            if (!query) {
+                container.replaceChildren();
+                container.classList.add('hidden');
+                return;
+            }
+
+            container.innerHTML = '<div class="p-4 text-center text-xs text-slate-400">กำลังค้นหา...</div>';
+            container.classList.remove('hidden');
+            onlinePatientSearchTimeout = setTimeout(searchOnlinePatients, 250);
+        }
+
         async function searchOnlinePatients() {
+            clearTimeout(onlinePatientSearchTimeout);
             const q = document.getElementById('onlinePatientSearchInput').value.trim();
             const container = document.getElementById('patientSearchResults');
             if (!q) {
                 showToast('กรุณากรอกชื่อ เบอร์โทร หรือรหัส HN เพื่อค้นหา', 'error');
                 return;
             }
+            const requestId = ++onlinePatientSearchRequestId;
+            container.innerHTML = '<div class="p-4 text-center text-xs text-slate-400">กำลังค้นหา...</div>';
+            container.classList.remove('hidden');
             try {
                 const res = await fetch(`/api/online/patients/search?q=${encodeURIComponent(q)}`);
                 const data = await res.json();
-                container.classList.remove('hidden');
+                if (requestId !== onlinePatientSearchRequestId) return;
+                if (!res.ok) throw new Error(data.detail || 'ไม่สามารถค้นหาคนไข้ได้');
                 if (!data.patients || data.patients.length === 0) {
                     container.innerHTML = '<div class="p-4 text-center text-xs text-slate-400">ไม่พบประวัติคนไข้ กรุณาตรวจสอบคำค้นหา หรือเลือก "คนไข้ใหม่ (ลงทะเบียน)"</div>';
                     return;
@@ -416,11 +452,17 @@
                     </button>
                 `).join('');
             } catch (e) {
+                if (requestId !== onlinePatientSearchRequestId) return;
+                console.error(e);
+                container.innerHTML = '<div class="p-4 text-center text-xs text-rose-500">ไม่สามารถค้นหาคนไข้ได้ในขณะนี้</div>';
+                container.classList.remove('hidden');
                 showToast('ไม่สามารถค้นหาคนไข้ได้', 'error');
             }
         }
 
         function selectOnlinePatient(id, name, phones) {
+            clearTimeout(onlinePatientSearchTimeout);
+            onlinePatientSearchRequestId++;
             document.getElementById('selectedPatientId').value = id;
             document.getElementById('selectedPatientLabel').innerText = `${name} (HN #${id})`;
             document.getElementById('selectedPatientSub').innerText = `เบอร์ติดต่อ: ${phones}`;
@@ -431,6 +473,65 @@
         function clearSelectedPatient() {
             document.getElementById('selectedPatientId').value = '';
             document.getElementById('selectedPatientBadge').classList.add('hidden');
+        }
+
+        function scheduleLookupPatientSearch() {
+            clearTimeout(lookupPatientSearchTimeout);
+            lookupPatientSearchRequestId++;
+
+            const query = document.getElementById('lookupQueryInput').value.trim();
+            const results = document.getElementById('lookupPatientSuggestions');
+            if (!query) {
+                results.replaceChildren();
+                results.classList.add('hidden');
+                return;
+            }
+
+            results.innerHTML = '<div class="px-3 py-2 text-sm text-slate-400">กำลังค้นหา...</div>';
+            results.classList.remove('hidden');
+            lookupPatientSearchTimeout = setTimeout(() => searchLookupPatients(query), 250);
+        }
+
+        async function searchLookupPatients(query) {
+            const requestId = ++lookupPatientSearchRequestId;
+            const results = document.getElementById('lookupPatientSuggestions');
+            try {
+                const res = await fetch(`/api/online/patients/search?q=${encodeURIComponent(query)}`);
+                const data = await res.json();
+                if (requestId !== lookupPatientSearchRequestId) return;
+                if (!res.ok) throw new Error(data.detail || 'ไม่สามารถค้นหาคนไข้ได้');
+
+                results.replaceChildren();
+                if (!data.patients || data.patients.length === 0) {
+                    const empty = document.createElement('div');
+                    empty.className = 'px-3 py-2 text-sm text-slate-400';
+                    empty.textContent = 'ไม่พบรายชื่อที่ตรงกัน';
+                    results.appendChild(empty);
+                } else {
+                    data.patients.forEach(patient => {
+                        const option = document.createElement('button');
+                        option.type = 'button';
+                        option.setAttribute('role', 'option');
+                        option.className = 'block w-full px-3 py-2 text-left text-sm hover:bg-clinic-50';
+                        option.textContent = `HN-${String(patient.Patient_id).padStart(4, '0')} - ${patient.Patient_name} (โทร ${patient.phones || 'ไม่มี'})`;
+                        option.addEventListener('mousedown', event => event.preventDefault());
+                        option.addEventListener('click', () => {
+                            clearTimeout(lookupPatientSearchTimeout);
+                            lookupPatientSearchRequestId++;
+                            document.getElementById('lookupQueryInput').value = `HN-${String(patient.Patient_id).padStart(4, '0')}`;
+                            results.classList.add('hidden');
+                            document.getElementById('lookupQueryInput').setAttribute('aria-expanded', 'false');
+                        });
+                        results.appendChild(option);
+                    });
+                }
+                results.classList.remove('hidden');
+            } catch (error) {
+                if (requestId !== lookupPatientSearchRequestId) return;
+                console.error(error);
+                results.textContent = 'ไม่สามารถค้นหารายชื่อได้ในขณะนี้';
+                results.classList.remove('hidden');
+            }
         }
 
         document.getElementById('onlinePatientSearchInput').addEventListener('keydown', function(e) {

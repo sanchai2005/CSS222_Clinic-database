@@ -42,6 +42,21 @@ def format_clock(value):
 
 templates.env.filters["clock"] = format_clock
 
+
+def patient_phone_search_condition(alias: str, term: str):
+    conditions = [f"{alias}.Patient_phone LIKE %s"]
+    params = [f"%{term}%"]
+    digits = re.sub(r"\D", "", term)
+    if digits and not re.match(r"^HN[-#\s]*", term, flags=re.IGNORECASE):
+        normalized_phone = (
+            f"REPLACE(REPLACE(REPLACE(REPLACE(REPLACE({alias}.Patient_phone, '-', ''), "
+            "' ', ''), '+', ''), '(', ''), ')', '')"
+        )
+        conditions.append(f"{normalized_phone} LIKE %s")
+        params.append(f"%{digits}%")
+    return "(" + " OR ".join(conditions) + ")", params
+
+
 # --- Helper Pydantic Models for JSON Requests ---
 def _empty_to_none(v):
     if v == "" or v is None:
@@ -113,6 +128,8 @@ class PatientUpdate(BaseModel):
     patient_birthdate: str
     patient_address: str
     phones: Optional[str] = None
+    primary_phone: Optional[str] = None
+    secondary_phones: Optional[str] = None
 
 class TreatmentCreate(BaseModel):
     patient_id: int
@@ -136,6 +153,44 @@ class StaffCreate(BaseModel):
     doctor_time: Optional[str] = None
     nurse_time: Optional[str] = None
     phones: Optional[str] = None
+    primary_phone: Optional[str] = None
+    secondary_phones: Optional[str] = None
+
+
+def normalize_phone_entries(
+    primary_phone: Optional[str],
+    secondary_phones: Optional[str],
+    legacy_phones: Optional[str] = None,
+) -> list[tuple[str, bool]]:
+    if primary_phone is None and secondary_phones is None:
+        values = [phone.strip() for phone in (legacy_phones or "").split(",") if phone.strip()]
+        entries = [(phone, index == 0) for index, phone in enumerate(values)]
+    else:
+        entries = []
+        if primary_phone and primary_phone.strip():
+            entries.append((primary_phone.strip(), True))
+        if secondary_phones:
+            entries.extend(
+                (phone.strip(), False)
+                for phone in secondary_phones.split(",")
+                if phone.strip()
+            )
+
+    unique_entries = []
+    seen = set()
+    for phone, is_primary in entries:
+        if phone not in seen:
+            unique_entries.append((phone, is_primary))
+            seen.add(phone)
+    return unique_entries
+
+
+def insert_phone_entries(conn, table: str, phone_column: str, owner_column: str, owner_id: int, entries):
+    for phone, is_primary in entries:
+        conn.exec_driver_sql(
+            f"INSERT INTO {table} ({phone_column}, {owner_column}, Is_primary) VALUES (%s, %s, %s)",
+            (phone, owner_id, is_primary)
+        )
 
 
 # ====================================================================
@@ -421,7 +476,13 @@ def get_common_context():
 
     patients = query_all("""
         SELECT p.Patient_id, p.Patient_name, 
-               (SELECT Patient_phone FROM PatientPhone WHERE Patient_id = p.Patient_id LIMIT 1) AS Patient_phone
+               (SELECT Patient_phone FROM PatientPhone
+                WHERE Patient_id = p.Patient_id
+                ORDER BY Is_primary DESC, Patient_phone ASC
+                LIMIT 1) AS Patient_phone,
+               (SELECT GROUP_CONCAT(Patient_phone ORDER BY Is_primary DESC, Patient_phone ASC)
+                FROM PatientPhone
+                WHERE Patient_id = p.Patient_id) AS Patient_phones
         FROM Patient p 
         ORDER BY p.Patient_name ASC
     """)
@@ -456,7 +517,10 @@ def dashboard_page(request: Request):
     today_list = query_all("""
         SELECT a.Appointment_id, a.Appointment_Date, a.Appointment_time, a.Status, a.Duration,
                p.Patient_id, p.Patient_name,
-               (SELECT Patient_phone FROM PatientPhone WHERE Patient_id = p.Patient_id LIMIT 1) as Patient_phone,
+               (SELECT Patient_phone FROM PatientPhone
+                WHERE Patient_id = p.Patient_id
+                ORDER BY Is_primary DESC, Patient_phone ASC
+                LIMIT 1) as Patient_phone,
                d.Doctor_name,
                n.Nurse_name,
                t.Treatment_id
@@ -477,7 +541,10 @@ def dashboard_page(request: Request):
             today_list = query_all("""
                 SELECT a.Appointment_id, a.Appointment_Date, a.Appointment_time, a.Status, a.Duration,
                        p.Patient_id, p.Patient_name,
-                       (SELECT Patient_phone FROM PatientPhone WHERE Patient_id = p.Patient_id LIMIT 1) as Patient_phone,
+                       (SELECT Patient_phone FROM PatientPhone
+                        WHERE Patient_id = p.Patient_id
+                        ORDER BY Is_primary DESC, Patient_phone ASC
+                        LIMIT 1) as Patient_phone,
                        d.Doctor_name,
                        n.Nurse_name,
                        t.Treatment_id
@@ -534,14 +601,19 @@ def appointments_page(
     date: Optional[str] = None,
     status: Optional[str] = None,
     doctor_id: Optional[str] = None,
-    channel: Optional[str] = None
+    channel: Optional[str] = None,
+    patient_q: Optional[str] = None,
+    patient_id: Optional[int] = None,
 ):
     ctx = get_common_context()
     sql = """
         SELECT a.Appointment_id, a.Appointment_Date, a.Appointment_time, a.Status, a.Duration,
                a.Patient_id, a.Doctor_id, a.Nurse_id,
                p.Patient_name,
-               (SELECT Patient_phone FROM PatientPhone WHERE Patient_id = p.Patient_id LIMIT 1) as Patient_phone,
+               (SELECT Patient_phone FROM PatientPhone
+                WHERE Patient_id = p.Patient_id
+                ORDER BY Is_primary DESC, Patient_phone ASC
+                LIMIT 1) as Patient_phone,
                d.Doctor_name,
                n.Nurse_name,
                t.Treatment_id
@@ -562,6 +634,25 @@ def appointments_page(
     if doctor_id:
         sql += " AND a.Doctor_id = %s"
         params.append(int(doctor_id))
+    if patient_q and patient_q.strip():
+        term = patient_q.strip()
+        hn_clean = re.sub(r"^HN[-#\s]*", "", term, flags=re.IGNORECASE)
+        phone_condition, phone_params = patient_phone_search_condition("pp", term)
+        sql += f""" AND (
+            p.Patient_name LIKE %s
+            OR EXISTS (
+                SELECT 1 FROM PatientPhone pp
+                WHERE pp.Patient_id = p.Patient_id AND {phone_condition}
+            )"""
+        params.append(f"%{term}%")
+        params.extend(phone_params)
+        if hn_clean.isdigit():
+            sql += " OR p.Patient_id = %s"
+            params.append(int(hn_clean))
+        sql += ")"
+    if patient_id:
+        sql += " AND p.Patient_id = %s"
+        params.append(patient_id)
     if channel == "walkin":
         sql += " AND a.Nurse_id IS NOT NULL"
     elif channel == "online":
@@ -579,6 +670,8 @@ def appointments_page(
         "selected_status": status or "",
         "selected_doctor": doctor_id or "",
         "selected_channel": channel or "",
+        "patient_query": patient_q or "",
+        "selected_patient_id": patient_id or "",
     }
     return templates.TemplateResponse(request=request, name="appointments.html", context=context)
 
@@ -603,7 +696,11 @@ def patients_page(request: Request, q: Optional[str] = None):
 
     sql = """
         SELECT p.Patient_id, p.Patient_name, p.Patient_BirthDate, p.Patient_address,
-               GROUP_CONCAT(DISTINCT pp.Patient_phone) as phones,
+               MAX(CASE WHEN pp.Is_primary = 1 THEN pp.Patient_phone END) AS primary_phone,
+               GROUP_CONCAT(
+                   CASE WHEN pp.Is_primary = 0 THEN pp.Patient_phone END
+                   ORDER BY pp.Patient_phone ASC
+               ) AS other_phones,
                (SELECT COUNT(*) FROM Appointment WHERE Patient_id = p.Patient_id) as app_count,
                (SELECT COUNT(*) FROM Treatment WHERE Patient_id = p.Patient_id) as treat_count
         FROM Patient p
@@ -612,9 +709,27 @@ def patients_page(request: Request, q: Optional[str] = None):
     """
     params = []
     if q and q.strip():
-        sql += " AND (p.Patient_name LIKE %s OR p.Patient_address LIKE %s OR pp.Patient_phone LIKE %s)"
-        term = f"%{q.strip()}%"
-        params.extend([term, term, term])
+        term = q.strip()
+        hn_match = re.fullmatch(r"HN[-#\s]*(\d+)", term, flags=re.IGNORECASE)
+        if hn_match:
+            sql += " AND p.Patient_id = %s"
+            params.append(int(hn_match.group(1)))
+        else:
+            phone_condition, phone_params = patient_phone_search_condition("pp", term)
+            sql += f""" AND (
+                p.Patient_name LIKE %s
+                OR p.Patient_address LIKE %s
+                OR EXISTS (
+                    SELECT 1 FROM PatientPhone pp
+                    WHERE pp.Patient_id = p.Patient_id AND {phone_condition}
+                )"""
+            like_term = f"%{term}%"
+            params.extend([like_term, like_term])
+            params.extend(phone_params)
+            if term.isdigit():
+                sql += " OR p.Patient_id = %s"
+                params.append(int(term))
+            sql += ")"
 
     sql += " GROUP BY p.Patient_id ORDER BY p.Patient_id DESC LIMIT 150"
     raw_patients = query_all(sql, tuple(params))
@@ -658,9 +773,28 @@ def treatments_page(request: Request, q: Optional[str] = None, highlight: Option
     """
     params = []
     if q and q.strip():
-        sql += " AND (t.Diagnosis LIKE %s OR t.Symptom LIKE %s OR p.Patient_name LIKE %s)"
-        term = f"%{q.strip()}%"
-        params.extend([term, term, term])
+        term = q.strip()
+        hn_match = re.fullmatch(r"HN[-#\s]*(\d+)", term, flags=re.IGNORECASE)
+        if hn_match:
+            sql += " AND t.Patient_id = %s"
+            params.append(int(hn_match.group(1)))
+        else:
+            phone_condition, phone_params = patient_phone_search_condition("pp", term)
+            sql += f""" AND (
+                t.Diagnosis LIKE %s
+                OR t.Symptom LIKE %s
+                OR p.Patient_name LIKE %s
+                OR EXISTS (
+                    SELECT 1 FROM PatientPhone pp
+                    WHERE pp.Patient_id = p.Patient_id AND {phone_condition}
+                )"""
+            like_term = f"%{term}%"
+            params.extend([like_term, like_term, like_term])
+            params.extend(phone_params)
+            if term.isdigit():
+                sql += " OR t.Patient_id = %s"
+                params.append(int(term))
+            sql += ")"
 
     sql += " ORDER BY t.Treatment_id DESC LIMIT 150"
     treatments = query_all(sql, tuple(params))
@@ -695,7 +829,11 @@ def staff_page(request: Request):
 
     doctors = query_all("""
         SELECT d.Doctor_id, d.Doctor_name, d.Doctor_time,
-               GROUP_CONCAT(DISTINCT dp.Doctor_phone) as phones
+               MAX(CASE WHEN dp.Is_primary = 1 THEN dp.Doctor_phone END) AS primary_phone,
+               GROUP_CONCAT(
+                   CASE WHEN dp.Is_primary = 0 THEN dp.Doctor_phone END
+                   ORDER BY dp.Doctor_phone ASC
+               ) AS other_phones
         FROM Doctor d
         LEFT JOIN DoctorPhone dp ON d.Doctor_id = dp.Doctor_id
         GROUP BY d.Doctor_id
@@ -704,7 +842,11 @@ def staff_page(request: Request):
 
     nurses = query_all("""
         SELECT n.Nurse_id, n.Nurse_name, n.Nurse_time,
-               GROUP_CONCAT(DISTINCT np.Nurse_phone) as phones
+               MAX(CASE WHEN np.Is_primary = 1 THEN np.Nurse_phone END) AS primary_phone,
+               GROUP_CONCAT(
+                   CASE WHEN np.Is_primary = 0 THEN np.Nurse_phone END
+                   ORDER BY np.Nurse_phone ASC
+               ) AS other_phones
         FROM Nurse n
         LEFT JOIN NursePhone np ON n.Nurse_id = np.Nurse_id
         GROUP BY n.Nurse_id
@@ -897,13 +1039,13 @@ def create_patient(data: PatientCreate):
             # Insert phone numbers into PatientPhone (multi-valued attribute normalization)
             if data.phone1 and data.phone1.strip():
                 conn.exec_driver_sql(
-                    "INSERT INTO PatientPhone (Patient_phone, Patient_id) VALUES (%s, %s)",
-                    (data.phone1.strip(), p_id)
+                    "INSERT INTO PatientPhone (Patient_phone, Patient_id, Is_primary) VALUES (%s, %s, %s)",
+                    (data.phone1.strip(), p_id, True)
                 )
             if data.phone2 and data.phone2.strip():
                 conn.exec_driver_sql(
-                    "INSERT INTO PatientPhone (Patient_phone, Patient_id) VALUES (%s, %s)",
-                    (data.phone2.strip(), p_id)
+                    "INSERT INTO PatientPhone (Patient_phone, Patient_id, Is_primary) VALUES (%s, %s, %s)",
+                    (data.phone2.strip(), p_id, False)
                 )
         return {"success": True, "patient_id": p_id, "message": "Patient created"}
     except HTTPException:
@@ -924,13 +1066,12 @@ def update_patient(patient_id: int, data: PatientUpdate):
 
             # Replace existing phone numbers in the same transaction
             conn.exec_driver_sql("DELETE FROM PatientPhone WHERE Patient_id = %s", (patient_id,))
-            if data.phones:
-                phone_list = [ph.strip() for ph in data.phones.split(",") if ph.strip()]
-                for ph in set(phone_list):
-                    conn.exec_driver_sql(
-                        "INSERT INTO PatientPhone (Patient_phone, Patient_id) VALUES (%s, %s)",
-                        (ph, patient_id)
-                    )
+            phone_entries = normalize_phone_entries(
+                data.primary_phone,
+                data.secondary_phones,
+                data.phones,
+            )
+            insert_phone_entries(conn, "PatientPhone", "Patient_phone", "Patient_id", patient_id, phone_entries)
         return {"success": True, "message": "Patient updated"}
     except HTTPException:
         raise
@@ -1038,13 +1179,10 @@ def create_doctor(data: StaffCreate):
                 (data.doctor_name, data.doctor_time)
             )
             doc_id = result.lastrowid
-            if data.phones:
-                for ph in set(data.phones.split(",")):
-                    if ph.strip():
-                        conn.exec_driver_sql(
-                            "INSERT INTO DoctorPhone (Doctor_phone, Doctor_id) VALUES (%s, %s)",
-                            (ph.strip(), doc_id)
-                        )
+            insert_phone_entries(
+                conn, "DoctorPhone", "Doctor_phone", "Doctor_id", doc_id,
+                normalize_phone_entries(data.primary_phone, data.secondary_phones, data.phones)
+            )
         return {"success": True, "doctor_id": doc_id}
     except HTTPException:
         raise
@@ -1066,13 +1204,10 @@ def update_doctor(doc_id: int, data: StaffCreate):
                 if not exists:
                     raise HTTPException(status_code=404, detail="Doctor not found")
             conn.exec_driver_sql("DELETE FROM DoctorPhone WHERE Doctor_id = %s", (doc_id,))
-            if data.phones:
-                for ph in set(data.phones.split(",")):
-                    if ph.strip():
-                        conn.exec_driver_sql(
-                            "INSERT INTO DoctorPhone (Doctor_phone, Doctor_id) VALUES (%s, %s)",
-                            (ph.strip(), doc_id)
-                        )
+            insert_phone_entries(
+                conn, "DoctorPhone", "Doctor_phone", "Doctor_id", doc_id,
+                normalize_phone_entries(data.primary_phone, data.secondary_phones, data.phones)
+            )
         return {"success": True}
     except HTTPException:
         raise
@@ -1100,13 +1235,10 @@ def create_nurse(data: StaffCreate):
                 (data.nurse_name, data.nurse_time)
             )
             nurse_id = result.lastrowid
-            if data.phones:
-                for ph in set(data.phones.split(",")):
-                    if ph.strip():
-                        conn.exec_driver_sql(
-                            "INSERT INTO NursePhone (Nurse_phone, Nurse_id) VALUES (%s, %s)",
-                            (ph.strip(), nurse_id)
-                        )
+            insert_phone_entries(
+                conn, "NursePhone", "Nurse_phone", "Nurse_id", nurse_id,
+                normalize_phone_entries(data.primary_phone, data.secondary_phones, data.phones)
+            )
         return {"success": True, "nurse_id": nurse_id}
     except HTTPException:
         raise
@@ -1128,13 +1260,10 @@ def update_nurse(nurse_id: int, data: StaffCreate):
                 if not exists:
                     raise HTTPException(status_code=404, detail="Nurse not found")
             conn.exec_driver_sql("DELETE FROM NursePhone WHERE Nurse_id = %s", (nurse_id,))
-            if data.phones:
-                for ph in set(data.phones.split(",")):
-                    if ph.strip():
-                        conn.exec_driver_sql(
-                            "INSERT INTO NursePhone (Nurse_phone, Nurse_id) VALUES (%s, %s)",
-                            (ph.strip(), nurse_id)
-                        )
+            insert_phone_entries(
+                conn, "NursePhone", "Nurse_phone", "Nurse_id", nurse_id,
+                normalize_phone_entries(data.primary_phone, data.secondary_phones, data.phones)
+            )
         return {"success": True}
     except HTTPException:
         raise
@@ -1180,33 +1309,34 @@ def search_patients_for_online(q: str = ""):
 
     hn_clean = re.sub(r"^HN[-#\s]*", "", term, flags=re.IGNORECASE)
     like_term = f"%{term}%"
+    phone_condition, phone_params = patient_phone_search_condition("pp", term)
     if hn_clean.isdigit():
         rows = query_all(
-            """
+            f"""
             SELECT p.Patient_id, p.Patient_name, p.Patient_BirthDate,
-                   GROUP_CONCAT(DISTINCT pp.Patient_phone) AS phones
+                   GROUP_CONCAT(pp.Patient_phone ORDER BY pp.Is_primary DESC, pp.Patient_phone ASC) AS phones
             FROM Patient p
             LEFT JOIN PatientPhone pp ON p.Patient_id = pp.Patient_id
-            WHERE p.Patient_id = %s OR p.Patient_name LIKE %s OR pp.Patient_phone LIKE %s
+            WHERE p.Patient_id = %s OR p.Patient_name LIKE %s OR {phone_condition}
             GROUP BY p.Patient_id
             ORDER BY p.Patient_id DESC
             LIMIT 20
             """,
-            (int(hn_clean), like_term, like_term),
+            (int(hn_clean), like_term, *phone_params),
         )
     else:
         rows = query_all(
-            """
+            f"""
             SELECT p.Patient_id, p.Patient_name, p.Patient_BirthDate,
-                   GROUP_CONCAT(DISTINCT pp.Patient_phone) AS phones
+                   GROUP_CONCAT(pp.Patient_phone ORDER BY pp.Is_primary DESC, pp.Patient_phone ASC) AS phones
             FROM Patient p
             LEFT JOIN PatientPhone pp ON p.Patient_id = pp.Patient_id
-            WHERE p.Patient_name LIKE %s OR pp.Patient_phone LIKE %s
+            WHERE p.Patient_name LIKE %s OR {phone_condition}
             GROUP BY p.Patient_id
             ORDER BY p.Patient_id DESC
             LIMIT 20
             """,
-            (like_term, like_term),
+            (like_term, *phone_params),
         )
 
     for r in rows:
@@ -1224,6 +1354,7 @@ def get_online_my_appointments(q: str = ""):
 
     hn_clean = re.sub(r"^HN[-#\s]*", "", term, flags=re.IGNORECASE)
     like_term = f"%{term}%"
+    phone_condition, phone_params = patient_phone_search_condition("pp", term)
     base_sql = """
         SELECT a.Appointment_id, a.Appointment_Date, a.Appointment_time, a.Duration, a.Status,
                a.Nurse_id, p.Patient_id, p.Patient_name,
@@ -1236,23 +1367,23 @@ def get_online_my_appointments(q: str = ""):
     """
     if hn_clean.isdigit():
         rows = query_all(
-            base_sql + """
-            WHERE p.Patient_id = %s OR p.Patient_name LIKE %s OR pp.Patient_phone LIKE %s
+            base_sql + f"""
+            WHERE p.Patient_id = %s OR p.Patient_name LIKE %s OR {phone_condition}
             GROUP BY a.Appointment_id
             ORDER BY a.Appointment_Date DESC, a.Appointment_time DESC
             LIMIT 30
             """,
-            (int(hn_clean), like_term, like_term),
+            (int(hn_clean), like_term, *phone_params),
         )
     else:
         rows = query_all(
-            base_sql + """
-            WHERE p.Patient_name LIKE %s OR pp.Patient_phone LIKE %s
+            base_sql + f"""
+            WHERE p.Patient_name LIKE %s OR {phone_condition}
             GROUP BY a.Appointment_id
             ORDER BY a.Appointment_Date DESC, a.Appointment_time DESC
             LIMIT 30
             """,
-            (like_term, like_term),
+            (like_term, *phone_params),
         )
 
     for r in rows:
@@ -1322,13 +1453,13 @@ def create_online_booking(data: OnlineBookingCreate):
                 )
                 patient_id = p_res.lastrowid
                 conn.exec_driver_sql(
-                    "INSERT INTO PatientPhone (Patient_phone, Patient_id) VALUES (%s, %s)",
-                    (p_phone1, patient_id),
+                    "INSERT INTO PatientPhone (Patient_phone, Patient_id, Is_primary) VALUES (%s, %s, %s)",
+                    (p_phone1, patient_id, True),
                 )
                 if p_phone2 and p_phone2 != p_phone1:
                     conn.exec_driver_sql(
-                        "INSERT INTO PatientPhone (Patient_phone, Patient_id) VALUES (%s, %s)",
-                        (p_phone2, patient_id),
+                        "INSERT INTO PatientPhone (Patient_phone, Patient_id, Is_primary) VALUES (%s, %s, %s)",
+                        (p_phone2, patient_id, False),
                     )
                 patient_name = p_name
             else:

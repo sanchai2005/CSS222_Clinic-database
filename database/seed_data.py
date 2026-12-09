@@ -110,9 +110,10 @@ def seed_database():
         d_id = cursor.lastrowid
         doctor_ids.append(d_id)
         sql_statements.append(f"INSERT INTO Doctor (Doctor_id, Doctor_name, Doctor_time) VALUES ({d_id}, '{doc_name}', '{doc_time}');")
-        for ph in phones:
+        for phone_index, ph in enumerate(phones):
             cursor.execute("INSERT INTO DoctorPhone (Doctor_phone, Doctor_id) VALUES (?, ?)", (ph, d_id))
-            sql_statements.append(f"INSERT INTO DoctorPhone (Doctor_phone, Doctor_id) VALUES ('{ph}', {d_id});")
+            is_primary = 1 if phone_index == 0 else 0
+            sql_statements.append(f"INSERT INTO DoctorPhone (Doctor_phone, Doctor_id, Is_primary) VALUES ('{ph}', {d_id}, {is_primary});")
 
     # 2. Insert Nurses & Phones
     print("Inserting Nurses & Phones...")
@@ -122,9 +123,10 @@ def seed_database():
         n_id = cursor.lastrowid
         nurse_ids.append(n_id)
         sql_statements.append(f"INSERT INTO Nurse (Nurse_id, Nurse_name, Nurse_time) VALUES ({n_id}, '{n_name}', '{n_time}');")
-        for ph in phones:
+        for phone_index, ph in enumerate(phones):
             cursor.execute("INSERT INTO NursePhone (Nurse_phone, Nurse_id) VALUES (?, ?)", (ph, n_id))
-            sql_statements.append(f"INSERT INTO NursePhone (Nurse_phone, Nurse_id) VALUES ('{ph}', {n_id});")
+            is_primary = 1 if phone_index == 0 else 0
+            sql_statements.append(f"INSERT INTO NursePhone (Nurse_phone, Nurse_id, Is_primary) VALUES ('{ph}', {n_id}, {is_primary});")
 
     # 3. Insert Patients (110 patients)
     print("Inserting 110 Patients & Phones...")
@@ -153,13 +155,14 @@ def seed_database():
         # 1 to 2 phone numbers per patient (Demonstrates Multi-valued attribute)
         ph_count = 2 if random.random() < 0.25 else 1
         used_phones = set()
-        for _ in range(ph_count):
+        for phone_index in range(ph_count):
             phone = generate_thai_phone()
             while phone in used_phones:
                 phone = generate_thai_phone()
             used_phones.add(phone)
             cursor.execute("INSERT INTO PatientPhone (Patient_phone, Patient_id) VALUES (?, ?)", (phone, p_id))
-            sql_statements.append(f"INSERT INTO PatientPhone (Patient_phone, Patient_id) VALUES ('{phone}', {p_id});")
+            is_primary = 1 if phone_index == 0 else 0
+            sql_statements.append(f"INSERT INTO PatientPhone (Patient_phone, Patient_id, Is_primary) VALUES ('{phone}', {p_id}, {is_primary});")
 
     # 4. Insert Appointments (130 appointments)
     print("Inserting 130 Appointments...")
